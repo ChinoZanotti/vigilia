@@ -1,0 +1,31 @@
+# Material del juego con derechos de autor: solo consulta local
+/reglamento/
+*.pdf
+
+# Notas de trabajo del usuario
+/tareas.md
+
+# Secretos y volcados
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.dump
+
+# Configuración personal de Claude Code
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Generados
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+*.tsbuildinfo
+
+# Sistema
+.DS_Store
+Thumbs.db

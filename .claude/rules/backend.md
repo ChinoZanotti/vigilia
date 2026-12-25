@@ -1,0 +1,45 @@
+---
+paths:
+  - "api/**"
+  - "shared/**"
+---
+
+# API y base de datos
+
+## API
+- Capas: ruta (valida y responde), servicio (reglas) y repositorio (SQL). Sin lógica en las rutas.
+- REST en `/api`, JSON. Errores con forma única: `{ "error": { "code", "message", "requestId" } }`.
+- Códigos: 400 entrada inválida, 401 sin sesión, 404 inexistente o ajeno, 409 conflicto, 429 límite.
+- `GET /api/health` no consulta la base.
+- Cierre ordenado ante SIGTERM, tiempos límite en peticiones y consultas, y `pool.on('error')` para que una conexión cortada por Neon no tire el proceso.
+- Logs JSON con `pino`, con `requestId` y campos sensibles censurados.
+
+## Modelo previsto
+- `users`: id, google_sub (único), created_at
+- `sessions`: token_hash, user_id, created_at, last_used_at, expires_at
+- `campaigns`: id, user_id, name, created_at, updated_at
+- `place_records`: campaign_id, place_id, visited, notes, notes_version, updated_at. Clave primaria (campaign_id, place_id)
+
+Ids públicos en UUID. Claves foráneas con borrado en cascada. Fechas en `timestamptz`. Índices en las claves foráneas.
+Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no borra la nota.
+
+**Conflictos:** al guardar una nota se envía `notes_version`; si no coincide, 409 con la versión guardada. No se pisa texto en silencio. Marcar "visitado" no usa versión: gana el último.
+
+**Topes:** 10 campañas y 500 kB de notas por usuario, comprobados en la misma transacción que escribe.
+
+## Catálogo
+- Archivo estático en `shared/`, a partir de `reglamento/datos/mapas.json`. Cada lugar: id estable, nombre, sistema, página, número y si admite aterrizaje. Sin descripciones, costes ni efectos.
+- Un id publicado no cambia ni se reutiliza: hay notas de usuarios que dependen de él.
+- Una prueba verifica 21 sistemas, 72 lugares, 18 aterrizajes e ids únicos.
+
+## Neon
+- La API usa la cadena con `-pooler`; las migraciones, la conexión directa.
+- TLS con `sslmode=verify-full`. Comprobá que la versión de `pg` instalada lo respete.
+- Dos roles. El de la API se crea por SQL, solo con `USAGE` y `SELECT`, `INSERT`, `UPDATE`, `DELETE`. Comprobá que no herede otros roles y que `CREATE TABLE` le falle.
+- La credencial de migraciones no se carga en Render.
+- Desarrollo y pruebas en Postgres local o en un proyecto Neon separado, con datos ficticios. Nunca una rama con datos de producción.
+
+## Migraciones
+- Versionadas, revisadas a mano y nunca editadas después de aplicarse.
+- Compatibles con la versión desplegada: primero agregar, después migrar datos y al final quitar.
+- Las de producción las ejecuta el usuario, con un `pg_dump` cifrado, guardado fuera del repositorio y con la restauración ya probada.

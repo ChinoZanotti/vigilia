@@ -1,0 +1,98 @@
+# Vigilia
+
+App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la mesa, desde el celular, con una mano. Interfaz en español con voseo.
+
+**Estado:** sin código todavía. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
+
+**Tareas:** `tareas.md` (local, fuera de git) tiene las fases y sus controles. Leelo al empezar y marcá lo que quede terminado y comprobado. No pases de fase con un control pendiente.
+
+## Funciones
+
+### 1. Registro de planetas (actual)
+- Sirve para recordar **qué lugares ya se visitaron**, buscar por lugar o sistema, y guardar notas por lugar.
+- Lo único que marca el jugador es "visitado". No hay marcas de "volver" ni de "aterricé": el usuario las descartó.
+- Un usuario tiene varias campañas; cada una lleva su propio registro. Reiniciar el juego es crear otra campaña.
+- El catálogo sale del libro oficial de Mapas de sistemas: **21 sistemas (páginas 2 a 22), 72 lugares, 18 con aterrizaje**. Está transcripto en `reglamento/datos/mapas.json`.
+- Que un lugar admita aterrizaje es un dato fijo del mapa (símbolo de la nave entre paréntesis), no algo que marque el jugador.
+- **Los códigos se repiten** (`Mu Librae A`, `Kelu-8`, `K3-569`, `Beta Tarsoni`). Nunca uses el código como identificador: cada lugar tiene un id propio y estable. Mostrá el nombre completo tal como figura en el mapa.
+- Hay planetas, lunas, cometas, estrellas y naves. En la interfaz la sección se llama "Planetas" y cada elemento, "lugar".
+
+### 2. Registro de tripulación (futura)
+- Qué tripulantes están despiertos, qué habilidades tienen y cuáles faltan.
+- Términos oficiales: Sección, Escalafón (1 a 3), Capacidad de conversión, Habilidad, Cargas iniciales.
+- Antes de diseñarla hacen falta las cartas de Tripulante y el Registro de la nave. La Sección no parece ser un dato fijo de la carta (`reglamento/reglas/10`, punto 12).
+
+### Sin spoilers
+Todos los sistemas y lugares se ven desde el inicio: el libro de mapas está a la vista y no es spoiler. Lo que la app nunca muestra es qué pasa en un lugar: ni descripciones, ni costes, ni efectos, ni Entradas. Solo nombre, sistema, página, si admite aterrizaje y lo que anotó el jugador.
+
+## Decisiones tomadas
+| Tema | Decisión |
+|---|---|
+| Acceso | Pública, con cuentas. Cada usuario ve solo sus datos |
+| Login | Solo Google (OpenID Connect). No guardamos contraseñas ni emails |
+| Campañas | Varias por usuario. Compartirlas queda para más adelante |
+| Conexión | Solo online. Sin PWA ni edición offline |
+| Repositorio | Público en GitHub, sin `reglamento/` ni `tareas.md` |
+| Dominio | Sin dominio propio: subdominios de `onrender.com` |
+| Alojamiento | Render y Neon en planes gratuitos |
+
+No las cambies sin consultarlo.
+
+## Arquitectura
+- **Front:** React + Vite + TypeScript, sitio estático en Render.
+- **API:** Node 24 + Express 5 + TypeScript, web service en Render.
+- **Base:** Postgres en Neon, con Drizzle y migraciones SQL versionadas.
+- **Validación:** Zod, con esquemas compartidos entre front y API.
+- **Pruebas:** Vitest, Supertest y Playwright.
+- **Repo:** monorepo con npm workspaces.
+
+```
+web/      front
+api/      servidor, esquema de base y migraciones
+shared/   esquemas Zod, tipos y catálogo de lugares (estático, no va en la base)
+reglamento/  reglas y mapas del juego, solo consulta local
+```
+
+**El navegador habla solo con el dominio del front.** Render reescribe `/api/*` hacia la API. Es necesario porque `onrender.com` está en la Public Suffix List: dos subdominios suyos son sitios distintos y la cookie de sesión sería de terceros. No llames a la API por su URL directa ni agregues CORS para resolverlo.
+Esto se prueba en Render **antes** de construir encima. Plan B si falla: que Express sirva también el front.
+
+El plan gratuito de Render duerme la API por inactividad. La primera carga puede tardar cerca de un minuto: el catálogo se ve igual y la interfaz lo explica. No agregues pings para mantenerla despierta.
+
+## Comandos
+Previstos; actualizá esta sección al crear el proyecto.
+```
+npm run dev         front y API
+npm run typecheck
+npm run lint
+npm test            unitarias e integración
+npm run test:e2e
+npm run db:migrate
+```
+
+## Forma de trabajo
+- Para cambios de varios archivos, proponé un plan antes de escribir código.
+- Cambios chicos y enfocados. Sin refactors ni dependencias que no se pidieron; si hace falta una dependencia, explicá por qué.
+- Todo comportamiento nuevo lleva prueba. Un bug se corrige con una prueba que lo reproduzca.
+- Antes de dar algo por terminado, corré typecheck, lint y pruebas, y mostrá el resultado. Si algo falla o no se probó, decilo.
+- Verificá los cambios visuales en el navegador, a 390 px de ancho y en ambos temas.
+- Ante una API, versión o límite de plan que no conozcas con certeza, consultá la documentación oficial.
+- Git: ramas cortas, commits en español e imperativo. Commit y push solo cuando el usuario lo pida.
+- El repositorio es público: antes de cada push, comprobá que no entren material del juego, secretos, datos personales ni rutas locales.
+- Nunca corras migraciones, borrados ni despliegues contra producción sin confirmación explícita.
+- Si cambia una decisión, un comando o la estructura, actualizá este archivo en el mismo cambio. Mantenelo por debajo de 200 líneas.
+
+### Revisores (subagentes del usuario, solo lectura)
+Usalos al terminar una función, antes de darla por cerrada:
+- **case:** seguridad. Obligatorio si se tocó autenticación, sesiones, base, API o dependencias.
+- **molly:** UX, accesibilidad y sistema de diseño. Para cambios de interfaz.
+- **dixie:** coherencia con las reglas del juego. Pasale los archivos de `reglamento/`.
+
+## Referencias
+- **Sistema de diseño (obligatorio):** https://claude.ai/artifact/VVAGDM8z1cBSefrMXj7Vne. Cómo usarlo: `.claude/rules/frontend.md`.
+- **Reglas y mapas del juego:** empezá por `reglamento/README.md`. Citá la página y no completes reglas de memoria. Faltan el Registro de la nave, las cartas de Tripulante y las cartas de referencia de Peligro y Espacio hostil.
+- **Seguridad:** `.claude/rules/seguridad.md`. **API y base:** `.claude/rules/backend.md`.
+
+## Derechos
+- ISS Vanguard pertenece a Awaken Realms. En Ajustes siempre se lee "App no oficial. No afiliada a Awaken Realms".
+- No uses arte, logotipos ni textos del juego. Del libro de mapas solo se publican los nombres de los lugares.
+- `reglamento/` contiene material con derechos de autor: va en `.gitignore`, no se sube al repositorio ni se despliega.
