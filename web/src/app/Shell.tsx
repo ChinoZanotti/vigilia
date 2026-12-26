@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Outlet, useOutletContext } from "react-router";
+import { request } from "../api/client.ts";
 import { isVisited, NO_FILTERS, type Filters } from "../catalog/filter.ts";
 import { BottomNav } from "../components/BottomNav.tsx";
 import { Sheet } from "../components/Sheet.tsx";
@@ -8,10 +9,11 @@ import { setActiveId } from "../registry/active.ts";
 import { useCampaignActions } from "../registry/useCampaignActions.ts";
 import { useRegistry, type Notify, type Registry } from "../registry/useRegistry.ts";
 import { onHintCleared, readHint, writeHint } from "../session/hint.ts";
-import { useSignOut } from "../session/useSignOut.ts";
+import { useLeave } from "../session/useLeave.ts";
 
 interface ShellContext {
   registry: Registry;
+  notify: Notify;
   /** Viven acá para que se conserven al cambiar de pantalla. */
   filters: Filters;
   setFilters: (filters: Filters) => void;
@@ -37,7 +39,7 @@ function SignedIn({ returning }: { returning: boolean }) {
   const closeToast = useCallback(() => setToast(null), []);
   const registry = useRegistry({ notify, returning });
   const campaignActions = useCampaignActions(notify, (id) => registry.discardNotes([id]));
-  const closeSession = useSignOut();
+  const leaveAccount = useLeave();
   const [leaving, setLeaving] = useState(false);
   /** Notas que se perderían al salir. */
   const [losing, setLosing] = useState(0);
@@ -69,7 +71,10 @@ function SignedIn({ returning }: { returning: boolean }) {
     closeToast();
     setLosing(0);
     setLeaving(true);
-    closeSession(() => registry.discardNotes()).catch(() => {
+    leaveAccount(
+      () => request("/api/auth/logout", { method: "POST" }),
+      () => registry.discardNotes(),
+    ).catch(() => {
       setLeaving(false);
       notify({ text: "No pudimos cerrar la sesión. Probá de nuevo." });
     });
@@ -77,6 +82,7 @@ function SignedIn({ returning }: { returning: boolean }) {
   const context: ShellContext = {
     // Mientras sale no se marca: ese guardado llegaría sin sesión.
     registry: { ...registry, canSave: registry.canSave && !leaving },
+    notify,
     filters,
     setFilters,
     campaignActions,

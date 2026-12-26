@@ -14,11 +14,21 @@ export function SettingRow({ label, detail, children }: { label: string; detail:
   );
 }
 
+interface SettingActionProps {
+  label: string;
+  icon: IconName;
+  busy?: boolean;
+  danger?: boolean;
+  /** Abre una hoja. */
+  dialog?: boolean;
+  onClick: () => void;
+}
+
 /** Fila de Ajustes que se toca entera. */
-export function SettingAction({ label, icon, busy, onClick }: { label: string; icon: IconName; busy: boolean; onClick: () => void }) {
+export function SettingAction({ label, icon, busy = false, danger = false, dialog = false, onClick }: SettingActionProps) {
   return (
-    <li className="setting">
-      <button type="button" className="go" aria-disabled={busy || undefined} onClick={() => !busy && onClick()}>
+    <li className={danger ? "setting danger" : "setting"}>
+      <button type="button" className="go" aria-haspopup={dialog ? "dialog" : undefined} aria-disabled={busy || undefined} onClick={() => !busy && onClick()}>
         <Icon name={icon} />
         <span className="name">{label}</span>
         <Icon name="next" />

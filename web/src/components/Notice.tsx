@@ -1,14 +1,16 @@
-import { Icon, Spinner } from "./Icon.tsx";
+import { Icon, Spinner, type IconName } from "./Icon.tsx";
 import { useFocusFallback } from "./useFocusFallback.ts";
 
-export type NoticeKind = "waking" | "saving" | "offline" | "expired" | "error";
+export type NoticeKind = "waking" | "saving" | "offline" | "expired" | "error" | "done";
 
+const ICONS: Partial<Record<NoticeKind, IconName>> = { offline: "offline", done: "check" };
 const MESSAGES: Record<NoticeKind, { text: string; action?: string }> = {
   waking: { text: "Despertando el servidor, puede tardar un minuto.", action: "Reintentar" },
   saving: { text: "Guardando. El servidor está despertando, puede tardar un minuto." },
   offline: { text: "Sin conexión. No podés marcar hasta que vuelva." },
   expired: { text: "Tu sesión venció. Entrá de nuevo para seguir.", action: "Volver a entrar" },
   error: { text: "No pudimos cargar tu registro.", action: "Reintentar" },
+  done: { text: "Listo." },
 };
 
 interface NoticeProps {
@@ -33,7 +35,7 @@ function Message({ kind, text, action, onAction }: NoticeProps & { kind: NoticeK
   const message = MESSAGES[kind];
   return (
     <div className={`notice ${kind}`} ref={block}>
-      {kind === "waking" || kind === "saving" ? <Spinner /> : <Icon name={kind === "offline" ? "offline" : "warning"} />}
+      {kind === "waking" || kind === "saving" ? <Spinner /> : <Icon name={ICONS[kind] ?? "warning"} />}
       <span className="msg">{text ?? message.text}</span>
       {onAction && message.action && (
         <button type="button" className="btn" onClick={onAction}>

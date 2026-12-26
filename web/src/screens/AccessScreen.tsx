@@ -2,7 +2,7 @@ import "@fontsource/google-sans/latin-500.css";
 import type { LoginError } from "@vigilia/shared/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Navigate, useSearchParams } from "react-router";
+import { Navigate, useLocation, useSearchParams } from "react-router";
 import { request, RequestFailure } from "../api/client.ts";
 import { useOnline, useSlow } from "../api/status.ts";
 import symbol from "../assets/simbolo.svg";
@@ -10,6 +10,7 @@ import { GoogleButton, type GoogleButtonState } from "../components/GoogleButton
 import { Notice } from "../components/Notice.tsx";
 import { forgetCampaigns } from "../registry/known.ts";
 import { writeHint } from "../session/hint.ts";
+import type { AccessState } from "../session/useLeave.ts";
 import { useTitle } from "./Screen.tsx";
 
 const MESSAGES: Record<LoginError, string> = {
@@ -24,6 +25,7 @@ const messageFor = (reason: string | null) =>
 export function AccessScreen() {
   useTitle("Vigilia");
   const [params] = useSearchParams();
+  const state = useLocation().state as AccessState | null;
   const client = useQueryClient();
   const online = useOnline();
   const health = useQuery({
@@ -56,13 +58,15 @@ export function AccessScreen() {
 
   if (me.isSuccess) return <Navigate to="/" replace />;
 
-  let state: GoogleButtonState = "ready";
-  if (!online) state = "offline";
-  else if (health.isPending) state = slow ? "waking" : "busy";
+  let button: GoogleButtonState = "ready";
+  if (!online) button = "offline";
+  else if (health.isPending) button = slow ? "waking" : "busy";
   // Puede que ya haya sesión: ofrecer Google antes de saberlo haría entrar dos veces.
-  else if (me.isPending) state = "busy";
+  else if (me.isPending) button = "busy";
   const down = online && health.isError;
   const message = down ? "El servidor no responde." : messageFor(params.get("error"));
+  // Recién cuando contesta el servidor: así cambia el aviso ya montado y el lector de pantalla lo anuncia.
+  const deleted = !message && state?.deleted === true && !health.isPending;
   return (
     <main className="access">
       <div className="brand">
@@ -70,8 +74,8 @@ export function AccessScreen() {
         <h1 tabIndex={-1}>Vigilia</h1>
         <p>Marcá lo que visitaste y guardá tus notas.</p>
       </div>
-      <Notice kind={message ? "error" : null} text={message ?? undefined} {...(down && { onAction: () => void health.refetch() })} />
-      {!down && <GoogleButton state={state} onClick={() => writeHint("pending")} />}
+      <Notice kind={message ? "error" : deleted ? "done" : null} text={message ?? (deleted ? "Borramos tu cuenta." : undefined)} {...(down && { onAction: () => void health.refetch() })} />
+      {!down && <GoogleButton state={button} onClick={() => writeHint("pending")} />}
       <p className="hint">Si no te deja entrar, abrí Vigilia en el navegador del teléfono.</p>
       <p className="hint">App no oficial. No afiliada a Awaken Realms</p>
     </main>

@@ -25,7 +25,7 @@ function setup(token: Token = {}, tokenError?: { status: number; error: string }
   const received: URLSearchParams[] = [];
   const open = vi.fn<Sessions["open"]>(() => Promise.resolve("t".repeat(43)));
   const { app, logs } = testApp({
-    sessions: { open, find: () => Promise.resolve(null), close: () => Promise.resolve() },
+    sessions: { open, find: () => Promise.resolve(null), close: () => Promise.resolve(), deleteAccount: () => Promise.resolve() },
     google: {
       clientId: CLIENT_ID,
       clientSecret: "secreto-de-prueba",

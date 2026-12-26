@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-function subscribe(notify: () => void) {
+/** Avisa cuando vuelve o se corta la conexión. */
+export function subscribeOnline(notify: () => void) {
   window.addEventListener("online", notify);
   window.addEventListener("offline", notify);
   return () => {
@@ -9,7 +10,7 @@ function subscribe(notify: () => void) {
   };
 }
 
-export const useOnline = () => useSyncExternalStore(subscribe, () => navigator.onLine);
+export const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine);
 
 /** Verdadero cuando la espera ya lleva 3 segundos: antes, avisar solo distrae. */
 export function useSlow(waiting: boolean): boolean {

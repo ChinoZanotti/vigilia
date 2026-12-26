@@ -25,6 +25,12 @@ export interface Target {
   placeId: string;
 }
 
+/** Lo guardado ya es lo que se pidió. */
+export function isSaved(saved: Marks | undefined, mark: Mark): boolean {
+  const wanted = applyMark(saved, mark);
+  return (saved?.visited ?? false) === wanted.visited && (saved?.done ?? false) === wanted.done;
+}
+
 interface SaverOptions {
   save: (target: Target, mark: Mark) => Promise<void>;
   /** Falso si insistir no sirve, como cuando la campaña ya no existe. */
@@ -97,6 +103,13 @@ export function createSaver({ save, canRetry, isUncertain, onFailed }: SaverOpti
     set,
     /** Vuelve a mandar todo lo que falló y sigue sin resolverse. */
     retry: () => [...failed.values()].forEach((failure) => set(failure, failure.mark)),
+    /** Al releer: lo que figuraba como fallido y sí se guardó no se vuelve a mandar. */
+    forget(saved: (failure: Failed) => boolean): void {
+      const settled = [...failed].filter(([, failure]) => saved(failure));
+      if (settled.length === 0) return;
+      settled.forEach(([key]) => failed.delete(key));
+      publish();
+    },
     /** Lo que no se pudo guardar. Cada lugar sale de acá al volver a tocarlo. */
     failed: () => failures,
     /** Lo pedido y todavía sin confirmar. */

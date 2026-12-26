@@ -36,7 +36,9 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 - Marcar "visitado" es inmediato y ofrece Deshacer 6 segundos. Se guarda de a un pedido por lugar y queda lo último (`registry/saver.ts`); si falla, la marca vuelve atrás y lo pendiente queda en el `Notice` con Reintentar hasta resolverse. Sin conexión no se puede marcar. Desmarcar no borra la nota.
 - «Nada pendiente» se marca en Lugar, solo sobre un visitado; en la lista la fila queda hundida, con bandera y texto. Desmarcar visitado la quita también, el aviso lo dice y Deshacer devuelve las dos. Nunca la sugieras ni muestres "pendiente" en los demás lugares.
 - Al tocar memoria o guardado, `visited` y `done` salen siempre del mismo origen. Volver a marcar visitado con un guardado en viaje manda `done: false`: si no, reviviría.
-- En la fase 8, Ajustes no muestra Exportar, Borrar mi cuenta ni Privacidad: se agregan cuando funcionen (fase 9).
+- Ajustes no muestra Privacidad hasta que la página exista.
+- Exportar (`account/`) arma el CSV en el teléfono: con `;` y marca UTF-8, para Excel en español, y con `'` delante de lo que una planilla tomaría como fórmula. Antes guarda lo pendiente; lo que no se pudo guardar no entra y se avisa.
+- Borrar la cuenta pide escribir «borrar» y ofrece exportar antes. Primero comprueba que la sesión siga y sea de la cuenta que se ve. Un 401 después de un intento sin respuesta quiere decir que ya se borró solo en la misma hoja y por 5 minutos: afuera pudo cerrarse por otro motivo.
 - Ante un 409, se muestran las dos versiones de la nota y elige el usuario. La hoja no se abre sola mientras escribe: queda Resolver. Descartar una versión ofrece Deshacer. Juntar pone primero la guardada y abajo la del teléfono.
 - Cerrar sesión con notas sin guardar avisa cuántas son y deja elegir.
 
