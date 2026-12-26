@@ -21,6 +21,7 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla, en ambos tem
 - No hay detalle de sistema: al tocar un sistema se abre su grupo en Planetas.
 - Barra inferior: Planetas, Sistemas y Ajustes. Tripulación no aparece hasta que exista.
 - Filtros de Planetas: Todos, Pendientes y Visitados, excluyentes; Aterrizaje se combina con cualquiera.
+- El número del lugar en el mapa no se muestra: el usuario lo descartó.
 - Vocabulario: la sección es "Planetas"; cada elemento, "lugar".
 
 ## Comportamiento
@@ -31,13 +32,14 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla, en ambos tem
 - La fila marcada con el filtro Pendientes activo no desaparece hasta cambiar de filtro. Al volver de un lugar se conservan búsqueda, filtros y posición.
 - Para abrir Planetas sin esperar a la API se guarda en el teléfono un indicador de "hubo sesión", nunca un token.
 - Marcar "visitado" es inmediato y ofrece Deshacer. Desmarcar no borra la nota.
+- En la fase 8, Ajustes no muestra Exportar, Borrar mi cuenta ni Privacidad: se agregan cuando funcionen (fase 9).
 - Ante un 409, se muestran las dos versiones de la nota y elige el usuario.
 
 ## Reglas visuales
 - Tema Noche por defecto; Amanecer como alternativa.
 - `primary`: acción principal. `visited`: solo visitado o avance. `accent`: aterrizaje y avisos.
 - Ningún estado depende solo del color.
-- Jost para la interfaz e IBM Plex Mono para códigos, alojadas en el propio sitio. No copies el `@import` de Google Fonts del sistema.
+- Jost para la interfaz e IBM Plex Mono para códigos, alojadas en el propio sitio. Única excepción: el botón de Google lleva Google Sans Medium, porque lo pide su guía de marca. No copies el `@import` de Google Fonts del sistema.
 - Textos cortos, con voseo: "Marcá lo que visitaste".
 
 ## Accesibilidad

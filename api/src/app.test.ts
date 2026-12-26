@@ -134,15 +134,16 @@ describe("límites de uso", () => {
     // Seis saltos, como llega desde el front.
     const login = (ip: string, forged = "") =>
       request(app).get("/api/auth/google").set("X-Forwarded-For", `${forged}${ip}, 172.68.0.1, 172.68.0.1, 74.220.0.1, 10.0.0.2, 10.0.0.1`);
-    expect((await login("198.51.100.1")).status).toBe(500);
-    for (let n = 0; n < 5; n++) expect((await login("198.51.100.1", `203.0.113.${n}, `)).status).toBe(429);
-    expect((await login("198.51.100.2")).status).toBe(500);
+    const back = async (ip: string, forged?: string) => (await login(ip, forged)).headers.location;
+    expect(await back("198.51.100.1")).toBe("/acceso?error=fallo");
+    for (let n = 0; n < 5; n++) expect(await back("198.51.100.1", `203.0.113.${n}, `)).toBe("/acceso?error=espera");
+    expect(await back("198.51.100.2")).toBe("/acceso?error=fallo");
   });
 
   it("frena el login sin frenar el resto", async () => {
     const { app } = testApp({ limits: { login: 1 } });
     await request(app).get("/api/auth/google");
-    expect((await request(app).get("/api/auth/google")).status).toBe(429);
+    expect((await request(app).get("/api/auth/google")).headers.location).toBe("/acceso?error=espera");
     expect((await request(app).get("/api/me")).status).toBe(401);
   });
 

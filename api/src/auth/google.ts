@@ -1,9 +1,10 @@
 import type { Express, Request, Response } from "express";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import * as oidc from "openid-client";
+import type { LoginError } from "@vigilia/shared/api";
 import type { Logger } from "pino";
 import { COOKIE_OPTIONS, readCookie } from "../http/cookies.ts";
-import { errorCode, requestId, sendError } from "../http/errors.ts";
+import { backToLogin, errorCode, requestId } from "../http/errors.ts";
 
 const COOKIE = "__Host-oauth";
 const MINUTES = 10;
@@ -89,9 +90,9 @@ export function registerGoogleLogin(app: Express, options: GoogleLogin): void {
     }
   }
 
-  function reject(res: Response, reason: string): void {
+  function reject(res: Response, reason: string, shown: LoginError = "fallo"): void {
     logger.warn({ event: "login_rejected", requestId: requestId(res), reason });
-    sendError(res, 400, "login_failed", "No pudimos iniciar sesión. Probá de nuevo.");
+    backToLogin(res, shown);
   }
 
   app.get("/api/auth/google", async (_req, res) => {
@@ -136,7 +137,8 @@ export function registerGoogleLogin(app: Express, options: GoogleLogin): void {
         logger.error({ event: "login_failed", requestId: requestId(res), reason: detail });
         throw error;
       }
-      reject(res, reason);
+      const cancelled = error instanceof oidc.AuthorizationResponseError && error.error === "access_denied";
+      reject(res, reason, cancelled ? "cancelado" : "fallo");
       return;
     }
     if (!sub) {

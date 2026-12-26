@@ -198,7 +198,7 @@ export const systems: readonly System[] = [
       { id: "s20-1", number: 1, code: "K3-569 C", alias: null, landing: false },
       { id: "s20-2", number: 2, code: "K3-569", alias: "Nave abandonada", landing: false },
       { id: "s20-3", number: 3, code: "K3-569", alias: "«Estructura»", landing: false },
-      { id: "s20-4", number: 4, code: "K3-569", alias: "Espacio oscuro", landing: true },
+      { id: "s20-4", number: 4, code: "Espacio oscuro", alias: null, landing: true },
     ],
   },
   {

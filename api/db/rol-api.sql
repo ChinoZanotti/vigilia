@@ -28,6 +28,9 @@ SELECT
   NOT EXISTS (
     SELECT FROM pg_auth_members WHERE member = 'vigilia_api'::regrole
   ) AS no_hereda_roles,
-  NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls) AS sin_poderes
+  NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls) AS sin_poderes,
+  coalesce(
+    rolconfig @> ARRAY['statement_timeout=8s', 'idle_in_transaction_session_timeout=15s'], false
+  ) AS con_tiempos_limite
 FROM pg_roles
 WHERE rolname = 'vigilia_api';

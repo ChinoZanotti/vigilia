@@ -1,17 +1,26 @@
-import type { Campaign, PlaceRecord } from "@vigilia/shared/api";
+import type { Campaign, PlaceRecord, SavedRecord } from "@vigilia/shared/api";
 import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { campaigns, placeRecords, users } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
 
-const campaignColumns = { id: campaigns.id, name: campaigns.name, createdAt: campaigns.createdAt };
-const recordColumns = {
+const campaignColumns = {
+  id: campaigns.id,
+  name: campaigns.name,
+  createdAt: campaigns.createdAt,
+  // Con el nombre de la tabla a la vista: Drizzle lo omite y acá hay dos.
+  visited: sql<number>`(
+    SELECT count(*)::int FROM ${placeRecords}
+    WHERE ${placeRecords}.campaign_id = ${campaigns}.id AND ${placeRecords}.visited
+  )`,
+};
+const savedColumns = {
   placeId: placeRecords.placeId,
   visited: placeRecords.visited,
-  notes: placeRecords.notes,
   notesVersion: placeRecords.notesVersion,
 };
-const toCampaign = (row: { id: string; name: string; createdAt: Date }): Campaign => ({
+const recordColumns = { ...savedColumns, notes: placeRecords.notes };
+const toCampaign = (row: Omit<Campaign, "createdAt"> & { createdAt: Date }): Campaign => ({
   ...row,
   createdAt: row.createdAt.toISOString(),
 });
@@ -108,7 +117,7 @@ export async function saveRecord(
   campaignId: string,
   placeId: string,
   change: { visited: boolean } | { notes: string; notesVersion: number },
-): Promise<PlaceRecord> {
+): Promise<SavedRecord> {
   const [row] = await tx
     .insert(placeRecords)
     .values({ campaignId, placeId, ...change })
@@ -116,7 +125,7 @@ export async function saveRecord(
       target: [placeRecords.campaignId, placeRecords.placeId],
       set: { ...change, updatedAt: sql`now()` },
     })
-    .returning(recordColumns);
+    .returning(savedColumns);
   if (!row) throw new Error("No se guardó el registro");
   return row;
 }

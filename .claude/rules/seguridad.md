@@ -39,7 +39,7 @@ Referencia: OWASP Top 10 y ASVS. Estas reglas valen para todo el proyecto. Si un
 - Sin CORS: todo es del mismo origen.
 
 ## Entrada y salida
-- Validá cuerpo, parámetros y query con Zod en modo estricto; rechazá campos desconocidos. La validación del front no cuenta como seguridad.
+- Validá cuerpo y parámetros con Zod en modo estricto; rechazá campos desconocidos. Hoy ninguna ruta usa query, salvo el callback, que valida `openid-client`; si se agrega una, también va con Zod. La validación del front no cuenta como seguridad.
 - El id de lugar tiene que existir en el catálogo. Notas: máximo 5.000 caracteres. Límite del cuerpo: 32 kB. Topes por usuario: 10 campañas y 500 kB de notas.
 - SQL siempre parametrizado. Nunca concatenes entrada del usuario.
 - Las notas son texto plano. Prohibido `dangerouslySetInnerHTML`.
@@ -51,11 +51,11 @@ Referencia: OWASP Top 10 y ASVS. Estas reglas valen para todo el proyecto. Si un
 - Fuentes y scripts alojados en el propio sitio, para no abrir la CSP a terceros.
 
 ## Límites de uso
-- Más estrictos en login; por usuario en el resto.
+- Más estrictos en login; por usuario en el resto. Leer todas las notas (60) y guardar (600) tienen además un tope por hora.
 - La API está detrás de los proxies de Render. Medido el 26/12/2026: por la URL directa el cliente está a 3 saltos; por el front, a 6. Usá `trust proxy` = 3, nunca más ni `true`: con 6, quien entra directo falsifica su IP.
 - Consecuencia: por el front, `req.ip` es la de un proxy de Render que comparten muchos usuarios. El límite fino usa `clientKey` (`req.ip` más el salto 6) y va antes del amplio por IP; el estricto va por usuario.
 - La IP es aproximada: ningún control depende solo de ella, y el límite de login no puede dejar afuera a todos los usuarios.
-- El limitador en memoria alcanza mientras haya una sola instancia. Además, un tope global y alertas de consumo en Render y Neon.
+- El limitador en memoria alcanza mientras haya una sola instancia. Una sola cuenta insistente todavía puede gastar buena parte de la cuota mensual: antes de publicar hace falta un tope global que cuente bytes. No hay alertas de consumo gratuitas: se miran ambos paneles una vez por mes.
 - La URL directa de la API sigue siendo pública. Ninguna protección puede depender de que el tráfico venga del front.
 
 ## Datos personales
@@ -66,7 +66,7 @@ Referencia: OWASP Top 10 y ASVS. Estas reglas valen para todo el proyecto. Si un
 - Sin analítica ni rastreadores de terceros, salvo decisión explícita.
 
 ## Logs
-- Registrá inicios y cierres de sesión, accesos rechazados, límites alcanzados y borrados de cuenta.
+- Registrá inicios y cierres de sesión, accesos rechazados (no los pedidos sin cookie ni los mal formados, que solo harían ruido), límites alcanzados y borrados de cuenta.
 - Nunca registres cookies, tokens, códigos de OAuth, `sub` ni notas.
 
 ## Dependencias y repositorio

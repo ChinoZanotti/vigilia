@@ -1,13 +1,16 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { Logger } from "pino";
-import { errorCode } from "../http/errors.ts";
+import { AppError, errorCode } from "../http/errors.ts";
 
 export type Db = NodePgDatabase;
 
 export interface Database {
   db: Db;
-  /** Usar siempre esta y no db.transaction: la de Drizzle no libera bien la conexión si la base se corta. */
+  /**
+   * Usar siempre esta y no db.transaction: la de Drizzle no libera bien la conexión si la base se corta.
+   * Adentro, las consultas van de a una: con Promise.all, una podría salir después de revertir.
+   */
   transaction: <T>(action: (tx: Db) => Promise<T>) => Promise<T>;
   close: () => Promise<void>;
 }
@@ -31,16 +34,25 @@ export function connect(connectionString: string, logger: Logger): Database {
 
   async function transaction<T>(action: (tx: Db) => Promise<T>): Promise<T> {
     const client = await pool.connect();
-    let done = false;
+    let reusable = false;
     try {
       await client.query("BEGIN");
       const result = await action(drizzle(client));
       await client.query("COMMIT");
-      done = true;
+      reusable = true;
       return result;
+    } catch (error) {
+      // Un rechazo previsto no rompe la conexión: se revierte y vuelve al pool.
+      if (error instanceof AppError) {
+        reusable = await client.query("ROLLBACK").then(
+          () => true,
+          () => false,
+        );
+      }
+      throw error;
     } finally {
-      // Ante cualquier falla se destruye la conexión y Postgres revierte los cambios.
-      client.release(!done);
+      // Ante cualquier otra falla se destruye la conexión y Postgres revierte los cambios.
+      client.release(!reusable);
     }
   }
   return { db: drizzle(pool), transaction, close: () => pool.end() };

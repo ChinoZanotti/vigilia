@@ -72,6 +72,11 @@ function setup(token: Token = {}, tokenError?: { status: number; error: string }
   return { app, logs, start, callback, open, received };
 }
 
+const expectBack = (res: { status: number; headers: Record<string, string> }, reason: string) => {
+  expect(res.status).toBe(302);
+  expect(res.headers.location).toBe(`/acceso?error=${reason}`);
+};
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -123,7 +128,8 @@ describe("vuelta de Google", () => {
     const { start, callback, open, logs } = setup(token);
     const { cookie, state } = await start();
     const res = await callback({ code: "codigo", state }, cookie);
-    expect(res.status).toBe(400);
+    expectBack(res, "fallo");
+    expect(res.headers["set-cookie"]?.[0]).toMatch(/^__Host-oauth=; /);
     expect(open).not.toHaveBeenCalled();
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain("login_rejected");
@@ -134,27 +140,29 @@ describe("vuelta de Google", () => {
     const { start, callback, received } = setup();
     const { cookie, state } = await start();
     const query = { code: "codigo", state };
-    expect((await callback({ ...query, state: "otro" }, cookie)).status).toBe(400);
-    expect((await callback(query, "otra=1")).status).toBe(400);
-    expect((await callback(query, `${cookie.slice(0, -4)}AAAA`)).status).toBe(400);
+    expectBack(await callback({ ...query, state: "otro" }, cookie), "fallo");
+    expectBack(await callback(query, "otra=1"), "fallo");
+    expectBack(await callback(query, `${cookie.slice(0, -4)}AAAA`), "fallo");
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });
-    expect((await callback(query, cookie)).status).toBe(400);
+    expectBack(await callback(query, cookie), "fallo");
     expect(received).toHaveLength(0);
   });
 
-  it("trata como rechazo que el usuario cancele o que el código ya se haya usado", async () => {
+  it("vuelve a Acceso si el usuario cancela o el código ya se usó, sin repetir nada de la URL", async () => {
     const cancelled = setup();
     const a = await cancelled.start();
-    expect((await cancelled.callback({ error: "access_denied", state: a.state }, a.cookie)).status).toBe(400);
+    expectBack(await cancelled.callback({ error: "access_denied", state: a.state }, a.cookie), "cancelado");
+    const other = await cancelled.start();
+    expectBack(await cancelled.callback({ error: "https://malo.example", state: other.state }, other.cookie), "fallo");
     const reused = setup({}, { status: 400, error: "invalid_grant" });
     const b = await reused.start();
-    expect((await reused.callback({ code: "codigo", state: b.state }, b.cookie)).status).toBe(400);
+    expectBack(await reused.callback({ code: "codigo", state: b.state }, b.cookie), "fallo");
   });
 
   it("trata una credencial mal cargada como falla propia y la registra", async () => {
     const { start, callback, logs } = setup({}, { status: 401, error: "invalid_client" });
     const { cookie, state } = await start();
-    expect((await callback({ code: "codigo", state }, cookie)).status).toBe(500);
+    expectBack(await callback({ code: "codigo", state }, cookie), "fallo");
     expect(logs[0]).toContain("invalid_client");
     expect(logs[0]).toContain("requestId");
   });
@@ -162,14 +170,24 @@ describe("vuelta de Google", () => {
   it.each(["token", "certs", "timeout"] as const)("no culpa al usuario si Google falla: %s", async (down) => {
     const { start, callback, open, logs } = setup({}, undefined, down);
     const { cookie, state } = await start();
-    expect((await callback({ code: "codigo", state }, cookie)).status).toBe(500);
+    expectBack(await callback({ code: "codigo", state }, cookie), "fallo");
     expect(open).not.toHaveBeenCalled();
     expect(logs.join()).toContain("login_failed");
     expect(logs.join()).not.toMatch(/login_rejected|sub-privado|codigo/);
   });
 
-  it("responde 500 al iniciar si Google no contesta", async () => {
-    const { app } = setup({}, undefined, "discovery");
-    expect((await request(app).get("/api/auth/google")).status).toBe(500);
+  it("vuelve a Acceso si la base falla al abrir la sesión, sin dejar cookie", async () => {
+    const { start, callback, open } = setup();
+    open.mockRejectedValue(new Error("base caída"));
+    const { cookie, state } = await start();
+    const res = await callback({ code: "codigo", state }, cookie);
+    expectBack(res, "fallo");
+    expect(String(res.headers["set-cookie"])).not.toContain("__Host-session");
+  });
+
+  it("vuelve a Acceso y lo registra si Google no contesta al iniciar", async () => {
+    const { app, logs } = setup({}, undefined, "discovery");
+    expectBack(await request(app).get("/api/auth/google"), "fallo");
+    expect(logs.join()).toContain("unexpected_error");
   });
 });

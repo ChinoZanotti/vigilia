@@ -17,7 +17,13 @@ export const LIMITS = {
 const clean = (value: string) => value.toWellFormed().replace(/[^\P{Cc}\n\r\t]/gu, "");
 const text = z.string().overwrite(clean);
 
-export const campaignInput = z.strictObject({ name: text.trim().min(1).max(LIMITS.campaignName) });
+/** Un nombre se tiene que poder volver a escribir: una sola línea y sin invisibles, salvo los que unen emojis. */
+const INVISIBLE = /(?!(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic}))\p{Cf}/gu;
+/** Hay rellenos que no son de formato pero tampoco se ven: con solo eso, el nombre quedaría en blanco. */
+const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u;
+const oneLine = (value: string) => value.replace(INVISIBLE, "").replace(/\s+/g, " ");
+
+export const campaignInput = z.strictObject({ name: text.overwrite(oneLine).trim().regex(VISIBLE).max(LIMITS.campaignName) });
 export const visitedInput = z.strictObject({ visited: z.boolean() });
 export const notesInput = z.strictObject({
   notes: text.max(LIMITS.notes),
@@ -34,6 +40,8 @@ export interface Campaign {
   name: string;
   /** Fecha en formato ISO. */
   createdAt: string;
+  /** Cantidad de lugares visitados. */
+  visited: number;
 }
 
 /** Un lugar sin registro equivale a no visitado y sin nota. */
@@ -44,13 +52,18 @@ export interface PlaceRecord {
   notesVersion: number;
 }
 
+/** Respuesta al guardar: sin el texto, que el front ya tiene y gastaría la cuota de salida. */
+export type SavedRecord = Omit<PlaceRecord, "notes">;
+
+/** Valores de `error` en /acceso cuando el login no termina bien. */
+export type LoginError = "cancelado" | "espera" | "fallo";
+
 export type ErrorCode =
   | "bad_request"
   | "campaign_limit"
   | "forbidden"
   | "internal"
   | "last_campaign"
-  | "login_failed"
   | "not_found"
   | "notes_conflict"
   | "notes_quota"

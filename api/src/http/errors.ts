@@ -1,5 +1,5 @@
-import type { ApiError, ErrorCode } from "@vigilia/shared/api";
-import type { ErrorRequestHandler, Response } from "express";
+import type { ApiError, ErrorCode, LoginError } from "@vigilia/shared/api";
+import type { ErrorRequestHandler, Request, Response } from "express";
 import type { Logger } from "pino";
 
 export const requestId = (res: Response) => res.locals.requestId as string;
@@ -12,6 +12,12 @@ export function sendError(
   extra?: Omit<ApiError, "error">,
 ): void {
   res.status(status).json({ error: { code, message, requestId: requestId(res) }, ...extra } satisfies ApiError);
+}
+
+/** Al login se llega navegando: un error en JSON quedaría a la vista. Se vuelve a Acceso con un motivo de lista fija. */
+export const isLogin = (req: Request) => /^\/api\/auth\/google(?:\/callback)?\/?(?:\?|$)/i.test(req.originalUrl);
+export function backToLogin(res: Response, reason: LoginError): void {
+  res.redirect(302, `/acceso?error=${reason}`);
 }
 
 /** Error previsto, con un mensaje que puede ver el usuario. */
@@ -51,7 +57,7 @@ export const errorHandler =
   (logger: Logger): ErrorRequestHandler =>
   // Express reconoce los manejadores de error por sus cuatro parámetros.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  (error: unknown, _req, res, _next) => {
+  (error: unknown, req, res, _next) => {
     if (error instanceof AppError && !res.headersSent) {
       // Sin el detalle: en un conflicto lleva la nota.
       logger.info({ event: "request_rejected", requestId: requestId(res), code: error.publicCode });
@@ -72,6 +78,10 @@ export const errorHandler =
     if (res.headersSent) {
       // Pasarlo a Express lo imprimiría completo, con los datos de la consulta.
       res.destroy();
+      return;
+    }
+    if (isLogin(req)) {
+      backToLogin(res, "fallo");
       return;
     }
     sendError(res, 500, "internal", "Algo salió mal. Probá de nuevo.");
