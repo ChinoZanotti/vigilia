@@ -1,0 +1,88 @@
+/* Generado por scripts/tokens.ts desde design/tokens.json. No editar a mano. */
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --size-target: 44px;
+  --size-field: 48px;
+  --size-content-max: 560px;
+  --border-width: 1px;
+  --border-width-strong: 2px;
+  --focus-width: 3px;
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-toast: 6000ms;
+  --shadow-sheet: 0 -8px 32px rgba(0,0,0,0.35);
+  --font-sans: "Jost", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --text-display: 600 32px/38px var(--font-sans);
+  --text-title: 600 22px/28px var(--font-sans);
+  --text-body: 400 16px/24px var(--font-sans);
+  --text-label: 500 14px/20px var(--font-sans);
+  --text-label-strong: 600 14px/20px var(--font-sans);
+  --text-caption: 500 12px/16px var(--font-sans);
+  --text-code: 500 16px/22px var(--font-mono);
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #120F2E;
+  --surface: #1D1947;
+  --surface-2: #2A2460;
+  --border: #7C74BD;
+  --text: #F4F1FA;
+  --text-muted: #BDB6E6;
+  --primary: #F0625A;
+  --on-primary: #17143A;
+  --accent: #FFB04F;
+  --on-accent: #17143A;
+  --visited: #3FD0D4;
+  --on-visited: #17143A;
+  --danger: #FF8A80;
+  --focus: #FFD08A;
+  --violet: #4B3A8F;
+  --section-security: #6FB6FF;
+  --section-recon: #FF8FC2;
+  --section-science: #B7A2FF;
+  --section-engineering: #FFD45A;
+  --scrim: rgba(6,4,20,0.72);
+  --google-bg: #131314;
+  --google-border: #8E918F;
+  --google-text: #E3E3E3;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #EEF0F5;
+  --surface: #FFFFFF;
+  --surface-2: #E2E1F0;
+  --border: #736D9E;
+  --text: #17143A;
+  --text-muted: #4A4668;
+  --primary: #B3302B;
+  --on-primary: #FFFFFF;
+  --accent: #8A4B00;
+  --on-accent: #FFFFFF;
+  --visited: #0A656B;
+  --on-visited: #FFFFFF;
+  --danger: #A32621;
+  --focus: #4B3A8F;
+  --violet: #4B3A8F;
+  --section-security: #1C5C9E;
+  --section-recon: #9C2266;
+  --section-science: #573BB0;
+  --section-engineering: #745100;
+  --scrim: rgba(23,20,58,0.5);
+  --google-bg: #FFFFFF;
+  --google-border: #747775;
+  --google-text: #1F1F1F;
+}

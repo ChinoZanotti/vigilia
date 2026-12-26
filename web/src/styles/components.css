@@ -1,0 +1,124 @@
+/* Componentes del sistema de diseño Vigilia. Se agregan a medida que se usan. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-target);
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: var(--text-label-strong);
+}
+.icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-target);
+  height: var(--size-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-field);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+.field > label {
+  display: inline-flex;
+  flex: none;
+}
+.field > input {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.field > input:focus-visible {
+  outline: none;
+}
+.field > input::-webkit-search-cancel-button {
+  display: none;
+}
+.field:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.meta {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+.group {
+  padding: var(--space-4) 0 var(--space-2);
+}
+.group h2 {
+  font: var(--text-body);
+  font-weight: 600;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-target);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.row .name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row .code {
+  font: var(--text-code);
+}
+.row .alias {
+  font: var(--text-label);
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-muted);
+  text-align: center;
+}
+.empty h2 {
+  color: var(--text);
+  font: var(--text-title);
+}

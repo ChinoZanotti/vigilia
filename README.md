@@ -4,9 +4,20 @@ App web para acompañar partidas de ISS Vanguard: marcá los lugares que ya visi
 
 **App no oficial. No afiliada a Awaken Realms.** ISS Vanguard y sus contenidos pertenecen a sus titulares. Este repositorio no incluye el reglamento, arte ni textos del juego.
 
-**Estado:** en preparación, todavía sin código.
+**Estado:** en desarrollo. Por ahora muestra el catálogo de lugares con búsqueda.
 
-Tecnología prevista: React, Node con Express y Postgres.
+## Desarrollo
+
+Hace falta Node 24 y, para las pruebas de navegador, Google Chrome.
+
+```
+npm ci
+npm run dev
+```
+
+El front queda en http://localhost:5173. Comprobaciones: `npm run typecheck`, `npm run lint`, `npm test` y `npm run test:e2e`.
+
+Tecnología: React con Vite, Node con Express y, más adelante, Postgres.
 
 ## Licencia
 
