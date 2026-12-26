@@ -1,14 +1,27 @@
 import { createApp } from "./app.ts";
+import { createSessions } from "./auth/sessions.ts";
+import { connect } from "./db/client.ts";
 import { readEnv } from "./env.ts";
+import { createLogger } from "./log.ts";
 
-const { HOST, PORT } = readEnv(process.env);
-const server = createApp().listen(PORT, HOST, (error) => {
+const env = readEnv(process.env);
+const logger = createLogger();
+const database = connect(env.DATABASE_URL, logger);
+
+const server = createApp({
+  origin: env.PUBLIC_ORIGIN,
+  logger,
+  sessions: createSessions(database),
+  google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, cookieKey: env.COOKIE_KEY },
+}).listen(env.PORT, env.HOST, (error) => {
   if (error) throw error;
-  console.log(JSON.stringify({ level: "info", message: "API lista", port: PORT }));
+  logger.info({ event: "ready", port: env.PORT });
 });
 server.requestTimeout = 30_000;
 
 process.on("SIGTERM", () => {
-  server.close(() => process.exit(0));
+  server.close(() => {
+    void database.close().finally(() => process.exit(0));
+  });
   setTimeout(() => process.exit(1), 10_000).unref();
 });

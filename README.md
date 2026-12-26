@@ -8,7 +8,7 @@ App web para acompañar partidas de ISS Vanguard: marcá los lugares que ya visi
 
 ## Desarrollo
 
-Hace falta Node 24 y, para las pruebas de navegador, Google Chrome.
+Hace falta Node 24, PostgreSQL 18 (alcanza con los programas: el proyecto crea su propia base en `.local/`) y, para las pruebas de navegador, Google Chrome.
 
 ```
 npm ci
@@ -17,7 +17,7 @@ npm run dev
 
 El front queda en http://localhost:5173. Comprobaciones: `npm run typecheck`, `npm run lint`, `npm test` y `npm run test:e2e`.
 
-Tecnología: React con Vite, Node con Express y, más adelante, Postgres.
+Tecnología: React con Vite, Node con Express y Postgres.
 
 ## Licencia
 

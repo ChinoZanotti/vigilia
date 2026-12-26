@@ -3,9 +3,7 @@ import { z } from "zod";
 const schema = z.object({
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-});
-
-const authSchema = z.object({
+  DATABASE_URL: z.string().refine(isSafeDatabaseUrl),
   PUBLIC_ORIGIN: z.string().refine((value) => URL.canParse(value) && new URL(value).origin === value),
   GOOGLE_CLIENT_ID: z.string().endsWith(".apps.googleusercontent.com"),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
@@ -18,13 +16,20 @@ const authSchema = z.object({
 });
 
 export type Env = z.infer<typeof schema>;
-export type AuthEnv = z.infer<typeof authSchema>;
 
-export const readEnv = (source: NodeJS.ProcessEnv): Env => parse(schema, source);
-export const readAuthEnv = (source: NodeJS.ProcessEnv): AuthEnv => parse(authSchema, source);
+/** Fuera de esta máquina, la conexión tiene que verificar el certificado. */
+function isSafeDatabaseUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  if (!["postgres:", "postgresql:"].includes(url.protocol)) return false;
+  // pg da prioridad a host y al último sslmode de la dirección.
+  if (url.searchParams.has("host")) return false;
+  const modes = url.searchParams.getAll("sslmode");
+  return ["localhost", "127.0.0.1"].includes(url.hostname) || (modes.length === 1 && modes[0] === "verify-full");
+}
 
-function parse<T>(shape: z.ZodType<T>, source: NodeJS.ProcessEnv): T {
-  const result = shape.safeParse(source);
+export function readEnv(source: NodeJS.ProcessEnv): Env {
+  const result = schema.safeParse(source);
   if (!result.success) {
     // Solo los nombres: los valores pueden ser secretos.
     const names = result.error.issues.map((issue) => issue.path.join(".")).join(", ");

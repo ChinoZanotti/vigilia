@@ -13,12 +13,14 @@
     "web"
   ],
   "scripts": {
-    "dev": "concurrently -k -n api,web \"npm run dev -w api\" \"npm run dev -w web\"",
+    "dev": "node scripts/dev.ts",
     "build": "npm run build -w web",
     "typecheck": "npm run typecheck --workspaces && tsc -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",
     "test": "node scripts/test.ts",
     "test:e2e": "playwright test",
+    "db:generate": "npm run db:generate -w api",
+    "db:migrate": "node scripts/migrate.ts",
     "tokens": "node web/scripts/tokens.ts"
   },
   "devDependencies": {

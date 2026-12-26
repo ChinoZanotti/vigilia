@@ -26,6 +26,8 @@ services:
       - key: COOKIE_KEY
         generateValue: true
       # Se cargan a mano en el panel de Render.
+      - key: DATABASE_URL
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET

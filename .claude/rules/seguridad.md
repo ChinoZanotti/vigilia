@@ -53,7 +53,7 @@ Referencia: OWASP Top 10 y ASVS. Estas reglas valen para todo el proyecto. Si un
 ## Límites de uso
 - Más estrictos en login; por usuario en el resto.
 - La API está detrás de los proxies de Render. Medido el 26/12/2026: por la URL directa el cliente está a 3 saltos; por el front, a 6. Usá `trust proxy` = 3, nunca más ni `true`: con 6, quien entra directo falsifica su IP.
-- Consecuencia: por el front, `req.ip` es la de un proxy de Render que comparten muchos usuarios. Ahí el límite por IP tiene que ser amplio; el estricto va por usuario.
+- Consecuencia: por el front, `req.ip` es la de un proxy de Render que comparten muchos usuarios. El límite fino usa `clientKey` (`req.ip` más el salto 6) y va antes del amplio por IP; el estricto va por usuario.
 - La IP es aproximada: ningún control depende solo de ella, y el límite de login no puede dejar afuera a todos los usuarios.
 - El limitador en memoria alcanza mientras haya una sola instancia. Además, un tope global y alertas de consumo en Render y Neon.
 - La URL directa de la API sigue siendo pública. Ninguna protección puede depender de que el tráfico venga del front.

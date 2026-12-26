@@ -7,6 +7,7 @@ paths:
 # API y base de datos
 
 ## API
+- Rutas públicas: solo salud, inicio y vuelta del login, y cierre de sesión. Se registran antes del control de sesión en `api/src/app.ts`; todo lo demás va después.
 - Capas: ruta (valida y responde), servicio (reglas) y repositorio (SQL). Sin lógica en las rutas.
 - REST en `/api`, JSON. Errores con forma única: `{ "error": { "code", "message", "requestId" } }`.
 - Códigos: 400 entrada inválida, 401 sin sesión, 404 inexistente o ajeno, 409 conflicto, 429 límite.
@@ -38,6 +39,9 @@ Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no bo
 - Dos roles. El de la API se crea por SQL, solo con `USAGE` y `SELECT`, `INSERT`, `UPDATE`, `DELETE`. Comprobá que no herede otros roles y que `CREATE TABLE` le falle.
 - La credencial de migraciones no se carga en Render.
 - Desarrollo y pruebas en Postgres local o en un proyecto Neon separado, con datos ficticios. Nunca una rama con datos de producción.
+
+- Para transacciones usá `transaction` de `api/src/db/client.ts`, nunca `db.transaction`: la de Drizzle pierde conexiones si la base se corta.
+- El rol corta consultas a los 8 s y transacciones ociosas a los 15 s. `query_timeout` de `pg` no cancela nada en el servidor.
 
 ## Migraciones
 - Versionadas, revisadas a mano y nunca editadas después de aplicarse.

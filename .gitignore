@@ -29,3 +29,6 @@ test-results/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Base local de desarrollo y pruebas
+.local/

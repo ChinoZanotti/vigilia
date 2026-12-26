@@ -1,12 +1,10 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../app.ts";
-import { registerGoogleLogin } from "./google.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Sessions } from "./sessions.ts";
+import { CLIENT_ID, ORIGIN, SESSION, testApp } from "../testing/app.ts";
 
 const ISSUER = "https://accounts.google.com";
-const ORIGIN = "https://front.example";
-const CLIENT_ID = "cliente.apps.googleusercontent.com";
 const keys = await generateKeyPair("RS256");
 const otherKeys = await generateKeyPair("RS256");
 const jwk = { ...(await exportJWK(keys.publicKey)), kid: "k1", alg: "RS256", use: "sig" };
@@ -25,16 +23,13 @@ interface Token {
 function setup(token: Token = {}, tokenError?: { status: number; error: string }, down?: "discovery" | "token" | "certs" | "timeout") {
   let nonce = "";
   const received: URLSearchParams[] = [];
-  const onLogin = vi.fn((res: import("express").Response) => {
-    res.json({ ok: true });
-  });
-  const app = createApp((a) =>
-    registerGoogleLogin(a, {
-      origin: ORIGIN,
+  const open = vi.fn<Sessions["open"]>(() => Promise.resolve("t".repeat(43)));
+  const { app, logs } = testApp({
+    sessions: { open, find: () => Promise.resolve(null), close: () => Promise.resolve() },
+    google: {
       clientId: CLIENT_ID,
       clientSecret: "secreto-de-prueba",
       cookieKey: new Uint8Array(32).fill(7),
-      onLogin,
       fetch: async (url, init) => {
         if (url.endsWith("/.well-known/openid-configuration")) {
           if (down === "discovery") return new Response("caído", { status: 503 });
@@ -63,8 +58,8 @@ function setup(token: Token = {}, tokenError?: { status: number; error: string }
           .sign(token.key ?? keys.privateKey);
         return json({ access_token: "acceso", token_type: "Bearer", id_token: idToken });
       },
-    }),
-  );
+    },
+  });
   async function start() {
     const res = await request(app).get("/api/auth/google").set("Host", "malo.example").set("X-Forwarded-Host", "malo.example");
     const url = new URL(res.headers.location ?? "");
@@ -74,19 +69,11 @@ function setup(token: Token = {}, tokenError?: { status: number; error: string }
   }
   const callback = (query: Record<string, string>, cookie: string) =>
     request(app).get("/api/auth/google/callback").query(query).set("Cookie", cookie);
-  return { app, start, callback, onLogin, received };
+  return { app, logs, start, callback, open, received };
 }
 
-let logs: string[];
-beforeEach(() => {
-  logs = [];
-  for (const method of ["warn", "error"] as const) {
-    vi.spyOn(console, method).mockImplementation((line: string) => void logs.push(line));
-  }
-});
 afterEach(() => {
   vi.useRealTimers();
-  vi.restoreAllMocks();
 });
 
 describe("inicio del login", () => {
@@ -108,15 +95,22 @@ describe("inicio del login", () => {
 
 describe("vuelta de Google", () => {
   it("acepta un token válido, manda el verificador PKCE y borra la cookie", async () => {
-    const { start, callback, onLogin, received } = setup();
+    const { start, callback, open, received, logs } = setup();
     const { cookie, state } = await start();
-    const res = await callback({ code: "codigo", state }, cookie);
-    expect(res.status).toBe(200);
-    expect(onLogin).toHaveBeenCalledWith(expect.anything(), "sub-privado");
+    const res = await callback({ code: "codigo", state }, `${cookie}; ${SESSION}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe("/");
+    // Le pasa la sesión anterior para que la cierre.
+    expect(open).toHaveBeenCalledWith("sub-privado", "a".repeat(43));
+    expect(res.headers["set-cookie"]?.[1]).toMatch(
+      /^__Host-session=t{43}; Max-Age=2592000; Path=\/; .*HttpOnly; Secure; SameSite=Lax$/,
+    );
     expect(res.headers["set-cookie"]?.[0]).toMatch(/^__Host-oauth=; .*Expires=Thu, 01 Jan 1970/);
     expect(received[0]?.get("code_verifier")).toMatch(/^[\w-]{43,}$/);
     expect(received[0]?.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/google/callback`);
-    expect(logs).toEqual([]);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('"event":"login"');
+    expect(logs[0]).not.toMatch(/sub-privado|codigo|t{43}/);
   });
 
   it.each<[string, Token]>([
@@ -126,11 +120,11 @@ describe("vuelta de Google", () => {
     ["nonce ajeno", { nonce: "otro" }],
     ["token vencido", { expires: -3600 }],
   ])("rechaza %s", async (_name, token) => {
-    const { start, callback, onLogin } = setup(token);
+    const { start, callback, open, logs } = setup(token);
     const { cookie, state } = await start();
     const res = await callback({ code: "codigo", state }, cookie);
     expect(res.status).toBe(400);
-    expect(onLogin).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain("login_rejected");
     expect(logs[0]).not.toMatch(/sub-privado|codigo|secreto/);
@@ -158,7 +152,7 @@ describe("vuelta de Google", () => {
   });
 
   it("trata una credencial mal cargada como falla propia y la registra", async () => {
-    const { start, callback } = setup({}, { status: 401, error: "invalid_client" });
+    const { start, callback, logs } = setup({}, { status: 401, error: "invalid_client" });
     const { cookie, state } = await start();
     expect((await callback({ code: "codigo", state }, cookie)).status).toBe(500);
     expect(logs[0]).toContain("invalid_client");
@@ -166,10 +160,10 @@ describe("vuelta de Google", () => {
   });
 
   it.each(["token", "certs", "timeout"] as const)("no culpa al usuario si Google falla: %s", async (down) => {
-    const { start, callback, onLogin } = setup({}, undefined, down);
+    const { start, callback, open, logs } = setup({}, undefined, down);
     const { cookie, state } = await start();
     expect((await callback({ code: "codigo", state }, cookie)).status).toBe(500);
-    expect(onLogin).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
     expect(logs.join()).toContain("login_failed");
     expect(logs.join()).not.toMatch(/login_rejected|sub-privado|codigo/);
   });

@@ -1,23 +1,27 @@
-import type { Express, Response } from "express";
+import type { Express, Request, Response } from "express";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import * as oidc from "openid-client";
-import { errorCode, sendError } from "../app.ts";
+import type { Logger } from "pino";
+import { COOKIE_OPTIONS, readCookie } from "../http/cookies.ts";
+import { errorCode, requestId, sendError } from "../http/errors.ts";
 
 const COOKIE = "__Host-oauth";
-const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
 const MINUTES = 10;
 
-export interface GoogleLogin {
-  /** Origen público del front. Las URL salen de acá, nunca de Host ni X-Forwarded-Host. */
-  origin: string;
+export interface GoogleClient {
   clientId: string;
   clientSecret: string;
   /** 32 bytes para cifrar la cookie temporal. */
   cookieKey: Uint8Array;
-  /** Recibe el identificador de Google ya verificado y responde. */
-  onLogin: (res: Response, sub: string) => void | Promise<void>;
   /** Solo para pruebas: reemplaza la red. */
   fetch?: oidc.CustomFetch;
+}
+
+interface GoogleLogin extends GoogleClient {
+  origin: string;
+  logger: Logger;
+  /** Recibe el identificador de Google ya verificado y responde. */
+  onLogin: (req: Request, res: Response, sub: string) => Promise<void>;
 }
 
 /** Google caído o con respuestas que no se entienden: no es un rechazo al usuario. */
@@ -43,13 +47,8 @@ interface Attempt {
   verifier: string;
 }
 
-function readCookie(header: string | undefined): string | null {
-  const prefix = `${COOKIE}=`;
-  return header?.split("; ").find((c) => c.startsWith(prefix))?.slice(prefix.length) ?? null;
-}
-
 export function registerGoogleLogin(app: Express, options: GoogleLogin): void {
-  const { origin, clientId, clientSecret, cookieKey, onLogin } = options;
+  const { origin, clientId, clientSecret, cookieKey, logger, onLogin } = options;
   const redirectUri = `${origin}/api/auth/google/callback`;
 
   let pending: Promise<oidc.Configuration> | undefined;
@@ -91,9 +90,7 @@ export function registerGoogleLogin(app: Express, options: GoogleLogin): void {
   }
 
   function reject(res: Response, reason: string): void {
-    console.warn(
-      JSON.stringify({ level: "warn", event: "login_rejected", requestId: res.locals.requestId as string, reason }),
-    );
+    logger.warn({ event: "login_rejected", requestId: requestId(res), reason });
     sendError(res, 400, "login_failed", "No pudimos iniciar sesión. Probá de nuevo.");
   }
 
@@ -115,7 +112,7 @@ export function registerGoogleLogin(app: Express, options: GoogleLogin): void {
   app.get("/api/auth/google/callback", async (req, res) => {
     // Un solo uso: se borra siempre, salga bien o mal.
     res.clearCookie(COOKIE, COOKIE_OPTIONS);
-    const attempt = await unseal(readCookie(req.get("cookie")));
+    const attempt = await unseal(readCookie(req, COOKIE));
     if (!attempt) {
       reject(res, "missing_attempt");
       return;
@@ -136,9 +133,7 @@ export function registerGoogleLogin(app: Express, options: GoogleLogin): void {
       const reason = rejection(error);
       if (reason === null) {
         const detail = error instanceof oidc.ResponseBodyError ? error.error : errorCode(error);
-        console.error(
-          JSON.stringify({ level: "error", event: "login_failed", requestId: res.locals.requestId as string, reason: detail }),
-        );
+        logger.error({ event: "login_failed", requestId: requestId(res), reason: detail });
         throw error;
       }
       reject(res, reason);
@@ -148,6 +143,6 @@ export function registerGoogleLogin(app: Express, options: GoogleLogin): void {
       reject(res, "missing_sub");
       return;
     }
-    await onLogin(res, sub);
+    await onLogin(req, res, sub);
   });
 }
