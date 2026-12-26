@@ -1,0 +1,181 @@
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../app.ts";
+import { registerGoogleLogin } from "./google.ts";
+
+const ISSUER = "https://accounts.google.com";
+const ORIGIN = "https://front.example";
+const CLIENT_ID = "cliente.apps.googleusercontent.com";
+const keys = await generateKeyPair("RS256");
+const otherKeys = await generateKeyPair("RS256");
+const jwk = { ...(await exportJWK(keys.publicKey)), kid: "k1", alg: "RS256", use: "sig" };
+
+const json = (body: unknown, status = 200) => Promise.resolve(Response.json(body, { status }));
+
+interface Token {
+  iss?: string;
+  aud?: string;
+  nonce?: string;
+  expires?: number;
+  key?: typeof keys.privateKey;
+}
+
+/** Google simulado: guarda lo que recibe y emite el ID token que se le pida. */
+function setup(token: Token = {}, tokenError?: { status: number; error: string }, down?: "discovery" | "token" | "certs" | "timeout") {
+  let nonce = "";
+  const received: URLSearchParams[] = [];
+  const onLogin = vi.fn((res: import("express").Response) => {
+    res.json({ ok: true });
+  });
+  const app = createApp((a) =>
+    registerGoogleLogin(a, {
+      origin: ORIGIN,
+      clientId: CLIENT_ID,
+      clientSecret: "secreto-de-prueba",
+      cookieKey: new Uint8Array(32).fill(7),
+      onLogin,
+      fetch: async (url, init) => {
+        if (url.endsWith("/.well-known/openid-configuration")) {
+          if (down === "discovery") return new Response("caído", { status: 503 });
+          return json({
+            issuer: ISSUER,
+            authorization_endpoint: `${ISSUER}/o/oauth2/v2/auth`,
+            token_endpoint: "https://oauth2.googleapis.com/token",
+            jwks_uri: "https://www.googleapis.com/oauth2/v3/certs",
+            id_token_signing_alg_values_supported: ["RS256"],
+          });
+        }
+        if (url.endsWith("/certs") && down === "certs") return new Response("caído", { status: 503 });
+        if (url.endsWith("/certs")) return json({ keys: [jwk] });
+        received.push(new URLSearchParams(init.body as URLSearchParams));
+        if (down === "token") return new Response("caído", { status: 503 });
+        if (down === "timeout") throw new DOMException("lento", "TimeoutError");
+        if (tokenError) return json({ error: tokenError.error }, tokenError.status);
+        const now = Math.floor(Date.now() / 1000);
+        const idToken = await new SignJWT({ nonce: token.nonce ?? nonce })
+          .setProtectedHeader({ alg: "RS256", kid: "k1" })
+          .setIssuer(token.iss ?? ISSUER)
+          .setAudience(token.aud ?? CLIENT_ID)
+          .setSubject("sub-privado")
+          .setIssuedAt(now)
+          .setExpirationTime(now + (token.expires ?? 300))
+          .sign(token.key ?? keys.privateKey);
+        return json({ access_token: "acceso", token_type: "Bearer", id_token: idToken });
+      },
+    }),
+  );
+  async function start() {
+    const res = await request(app).get("/api/auth/google").set("Host", "malo.example").set("X-Forwarded-Host", "malo.example");
+    const url = new URL(res.headers.location ?? "");
+    nonce = url.searchParams.get("nonce") ?? "";
+    const setCookie = String(res.headers["set-cookie"]?.[0]);
+    return { res, url, setCookie, cookie: setCookie.split(";")[0] ?? "", state: url.searchParams.get("state") ?? "" };
+  }
+  const callback = (query: Record<string, string>, cookie: string) =>
+    request(app).get("/api/auth/google/callback").query(query).set("Cookie", cookie);
+  return { app, start, callback, onLogin, received };
+}
+
+let logs: string[];
+beforeEach(() => {
+  logs = [];
+  for (const method of ["warn", "error"] as const) {
+    vi.spyOn(console, method).mockImplementation((line: string) => void logs.push(line));
+  }
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("inicio del login", () => {
+  it("manda a Google con lo mínimo y guarda el intento cifrado", async () => {
+    const { res, url, setCookie, state } = await setup().start();
+    expect(res.status).toBe(302);
+    expect(url.origin + url.pathname).toBe(`${ISSUER}/o/oauth2/v2/auth`);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      client_id: CLIENT_ID,
+      redirect_uri: `${ORIGIN}/api/auth/google/callback`,
+      response_type: "code",
+      scope: "openid",
+      code_challenge_method: "S256",
+    });
+    expect(setCookie).toMatch(/^__Host-oauth=\S+; Max-Age=600; Path=\/; .*HttpOnly; Secure; SameSite=Lax$/);
+    expect(setCookie).not.toContain(state);
+  });
+});
+
+describe("vuelta de Google", () => {
+  it("acepta un token válido, manda el verificador PKCE y borra la cookie", async () => {
+    const { start, callback, onLogin, received } = setup();
+    const { cookie, state } = await start();
+    const res = await callback({ code: "codigo", state }, cookie);
+    expect(res.status).toBe(200);
+    expect(onLogin).toHaveBeenCalledWith(expect.anything(), "sub-privado");
+    expect(res.headers["set-cookie"]?.[0]).toMatch(/^__Host-oauth=; .*Expires=Thu, 01 Jan 1970/);
+    expect(received[0]?.get("code_verifier")).toMatch(/^[\w-]{43,}$/);
+    expect(received[0]?.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/google/callback`);
+    expect(logs).toEqual([]);
+  });
+
+  it.each<[string, Token]>([
+    ["firma de otra clave", { key: otherKeys.privateKey }],
+    ["otro emisor", { iss: "https://malo.example" }],
+    ["otra audiencia", { aud: "otra-app" }],
+    ["nonce ajeno", { nonce: "otro" }],
+    ["token vencido", { expires: -3600 }],
+  ])("rechaza %s", async (_name, token) => {
+    const { start, callback, onLogin } = setup(token);
+    const { cookie, state } = await start();
+    const res = await callback({ code: "codigo", state }, cookie);
+    expect(res.status).toBe(400);
+    expect(onLogin).not.toHaveBeenCalled();
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain("login_rejected");
+    expect(logs[0]).not.toMatch(/sub-privado|codigo|secreto/);
+  });
+
+  it("rechaza sin llamar a Google un state ajeno, una cookie ausente, alterada o vencida", async () => {
+    const { start, callback, received } = setup();
+    const { cookie, state } = await start();
+    const query = { code: "codigo", state };
+    expect((await callback({ ...query, state: "otro" }, cookie)).status).toBe(400);
+    expect((await callback(query, "otra=1")).status).toBe(400);
+    expect((await callback(query, `${cookie.slice(0, -4)}AAAA`)).status).toBe(400);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });
+    expect((await callback(query, cookie)).status).toBe(400);
+    expect(received).toHaveLength(0);
+  });
+
+  it("trata como rechazo que el usuario cancele o que el código ya se haya usado", async () => {
+    const cancelled = setup();
+    const a = await cancelled.start();
+    expect((await cancelled.callback({ error: "access_denied", state: a.state }, a.cookie)).status).toBe(400);
+    const reused = setup({}, { status: 400, error: "invalid_grant" });
+    const b = await reused.start();
+    expect((await reused.callback({ code: "codigo", state: b.state }, b.cookie)).status).toBe(400);
+  });
+
+  it("trata una credencial mal cargada como falla propia y la registra", async () => {
+    const { start, callback } = setup({}, { status: 401, error: "invalid_client" });
+    const { cookie, state } = await start();
+    expect((await callback({ code: "codigo", state }, cookie)).status).toBe(500);
+    expect(logs[0]).toContain("invalid_client");
+    expect(logs[0]).toContain("requestId");
+  });
+
+  it.each(["token", "certs", "timeout"] as const)("no culpa al usuario si Google falla: %s", async (down) => {
+    const { start, callback, onLogin } = setup({}, undefined, down);
+    const { cookie, state } = await start();
+    expect((await callback({ code: "codigo", state }, cookie)).status).toBe(500);
+    expect(onLogin).not.toHaveBeenCalled();
+    expect(logs.join()).toContain("login_failed");
+    expect(logs.join()).not.toMatch(/login_rejected|sub-privado|codigo/);
+  });
+
+  it("responde 500 al iniciar si Google no contesta", async () => {
+    const { app } = setup({}, undefined, "discovery");
+    expect((await request(app).get("/api/auth/google")).status).toBe(500);
+  });
+});

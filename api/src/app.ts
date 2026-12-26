@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import express, { type ErrorRequestHandler, type Express, type Response } from "express";
 import helmet from "helmet";
 
-function sendError(res: Response, status: number, code: string, message: string): void {
+export function sendError(res: Response, status: number, code: string, message: string): void {
   res.status(status).json({ error: { code, message, requestId: res.locals.requestId as string } });
 }
 
@@ -14,6 +14,12 @@ function clientStatus(error: unknown): number | null {
   if (!("expose" in error) || error.expose !== true || !("status" in error)) return null;
   const { status } = error;
   return typeof status === "number" && status >= 400 && status < 500 ? status : null;
+}
+
+/** Solo códigos con forma de constante: el mensaje y la causa pueden traer datos sensibles. */
+export function errorCode(error: unknown): string | undefined {
+  const code = error instanceof Error && "code" in error ? error.code : undefined;
+  return typeof code === "string" && /^[A-Z_]+$/.test(code) ? code : undefined;
 }
 
 const onError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
@@ -31,6 +37,7 @@ const onError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
       level: "error",
       requestId: res.locals.requestId as string,
       error: error instanceof Error ? error.name : "unknown",
+      code: errorCode(error),
     }),
   );
   sendError(res, 500, "internal", "Algo salió mal. Probá de nuevo.");
