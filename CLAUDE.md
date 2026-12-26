@@ -31,6 +31,7 @@ Todos los sistemas y lugares se ven desde el inicio: el libro de mapas está a l
 | Acceso | Pública, con cuentas. Cada usuario ve solo sus datos |
 | Login | Solo Google (OpenID Connect). No guardamos contraseñas ni emails |
 | Campañas | Varias por usuario. Compartirlas queda para más adelante |
+| Apariencia | Un solo tema, oscuro con fondo azul. Sin modo claro ni selector |
 | Conexión | Solo online. Sin PWA ni edición offline |
 | Repositorio | Público en GitHub, sin `reglamento/` ni `tareas.md` |
 | Dominio | Sin dominio propio: subdominios de `onrender.com` |
@@ -85,7 +86,7 @@ npm run tokens      regenera tokens.css desde web/design/tokens.json
 - Cambios chicos y enfocados. Sin refactors ni dependencias que no se pidieron; si hace falta una dependencia, explicá por qué.
 - Todo comportamiento nuevo lleva prueba. Un bug se corrige con una prueba que lo reproduzca.
 - Antes de dar algo por terminado, corré typecheck, lint y pruebas, y mostrá el resultado. Si algo falla o no se probó, decilo.
-- Verificá los cambios visuales en el navegador, a 390 px de ancho y en ambos temas.
+- Verificá los cambios visuales en el navegador, a 390 px de ancho.
 - Ante una API, versión o límite de plan que no conozcas con certeza, consultá la documentación oficial.
 - Git: ramas cortas, commits en español e imperativo. Commit y push solo cuando el usuario lo pida.
 - El repositorio es público: antes de cada push, comprobá que no entren material del juego, secretos, datos personales ni rutas locales.
