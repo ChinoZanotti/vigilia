@@ -259,3 +259,45 @@ test("con la letra al doble se lee el nombre de la campaña y el grupo no queda 
   const header = (await page.locator("header").boundingBox())?.height ?? Infinity;
   expect((await heading.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(header);
 });
+
+for (const size of ["100%", "200%"]) {
+  test(`el teclado del celular no tapa la hoja, con letra al ${size}`, async ({ page, account }) => {
+    await account.addCampaign("Los martes");
+    // Chrome de escritorio no abre un teclado: se imita lo que informa el teléfono.
+    await page.addInitScript(() => {
+      const view = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+      Object.defineProperty(window, "visualViewport", { value: view });
+    });
+    await open(page, "/ajustes");
+    await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
+    await page.getByRole("button", { name: "Borrar Los martes" }).click();
+    await field(page).click();
+    const keyboard = 340;
+    const visible = await page.evaluate((height) => {
+      const view = window.visualViewport as unknown as { height: number } & EventTarget;
+      view.height = innerHeight - height;
+      view.dispatchEvent(new Event("resize"));
+      return view.height;
+    }, keyboard);
+    // Termina la animación de entrada.
+    await page.waitForTimeout(400);
+    const box = async (target: ReturnType<typeof field>) => (await target.boundingBox()) ?? { y: -1, height: Infinity };
+    const [hoja, input] = [await box(sheet(page)), await box(field(page))];
+    expect(hoja.y).toBeGreaterThanOrEqual(0);
+    expect(hoja.y + hoja.height).toBeLessThanOrEqual(visible + 1);
+    expect(input.y).toBeGreaterThanOrEqual(hoja.y);
+    expect(input.y + input.height).toBeLessThanOrEqual(visible);
+    if (size === "100%") {
+      const button = await box(sheet(page).getByRole("button", { name: "Borrar campaña" }));
+      expect(button.y + button.height).toBeLessThanOrEqual(visible);
+    }
+    // Al cerrarse el teclado vuelve a su lugar.
+    await page.evaluate(() => {
+      const view = window.visualViewport as unknown as { height: number } & EventTarget;
+      view.height = innerHeight;
+      view.dispatchEvent(new Event("resize"));
+    });
+    const after = await box(sheet(page));
+    expect(after.y + after.height).toBeGreaterThan(visible + keyboard - 2);
+  });
+}

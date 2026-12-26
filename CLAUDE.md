@@ -102,7 +102,7 @@ Usalos al terminar una función, antes de darla por cerrada:
 
 ## Referencias
 - **Sistema de diseño (obligatorio):** https://claude.ai/artifact/VVAGDM8z1cBSefrMXj7Vne. Cómo usarlo: `.claude/rules/frontend.md`.
-- **Reglas y mapas del juego:** empezá por `reglamento/README.md`. Citá la página y no completes reglas de memoria. Faltan el Registro de la nave, las cartas de Tripulante y la carta de referencia de Espacio hostil.
+- **Reglas y mapas del juego:** empezá por `reglamento/README.md`. Citá la página y no completes reglas de memoria. Faltan el Registro de la nave y las cartas de Tripulante.
 - **Seguridad:** `.claude/rules/seguridad.md`. **API y base:** `.claude/rules/backend.md`.
 
 ## Derechos
