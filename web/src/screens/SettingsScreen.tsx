@@ -1,6 +1,9 @@
 import type { Campaign } from "@vigilia/shared/api";
 import { LIMITS } from "@vigilia/shared/limits";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { DeleteAccountSheet } from "../account/DeleteAccountSheet.tsx";
+import { useAccount, type ExportResult } from "../account/useAccount.ts";
+import { useSlow } from "../api/status.ts";
 import { useShell } from "../app/Shell.tsx";
 import { CampaignNameSheet } from "../components/CampaignNameSheet.tsx";
 import { Icon } from "../components/Icon.tsx";
@@ -11,13 +14,48 @@ import { TOTAL_PLACES } from "../catalog/filter.ts";
 import { sameName } from "../registry/names.ts";
 import { Screen } from "./Screen.tsx";
 
-type Open = { sheet: "create" } | { sheet: "rename" | "remove"; campaign: Campaign } | null;
+type Open = { sheet: "create" | "account" } | { sheet: "rename" | "remove"; campaign: Campaign } | null;
 
 export function SettingsScreen() {
-  const { registry, campaignActions, signOut, leaving } = useShell();
+  const { registry, campaignActions, notify, signOut, leaving } = useShell();
   const { campaigns, campaign: active } = registry;
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
+  const { exportData, startDelete, deleteAccount } = useAccount(registry);
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState<ExportResult | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const slow = useSlow(exporting);
+  // El resultado va donde se esté mirando: en la hoja, que tapa los avisos, o en un aviso si ya se cerró.
+  const inSheet = useRef(false);
+  const deleting = open?.sheet === "account";
+  useEffect(() => {
+    inSheet.current = deleting;
+    return () => {
+      inSheet.current = false;
+    };
+  }, [deleting]);
+  const exportNow = () => {
+    setExporting(true);
+    setExported(null);
+    setExportError(null);
+    exportData()
+      .then(
+        (result) => (inSheet.current ? setExported(result) : notify({ text: result.text })),
+        (error: unknown) => {
+          const text = error instanceof Error ? error.message : "No se pudo exportar. Probá de nuevo.";
+          if (inSheet.current) setExportError(text);
+          else notify({ text });
+        },
+      )
+      .finally(() => setExporting(false));
+  };
+  const askDelete = () => {
+    startDelete();
+    setExported(null);
+    setExportError(null);
+    setOpen({ sheet: "account" });
+  };
   return (
     <Screen title="Ajustes" plain>
       <h2 className="section">Campañas</h2>
@@ -55,14 +93,21 @@ export function SettingsScreen() {
         <p className="hint">Todavía no se cargaron.</p>
       )}
 
-      <h2 className="section">Cuenta</h2>
+      <h2 className="section">Tus datos</h2>
       <ul className="list">
+        <SettingAction
+          icon="export"
+          label={slow ? "Preparando… puede tardar un minuto" : exporting ? "Preparando el archivo…" : "Exportar mis datos"}
+          busy={exporting}
+          onClick={exportNow}
+        />
         <SettingAction
           icon="logout"
           label={leaving ? "Cerrando sesión…" : "Cerrar sesión"}
           busy={leaving}
           onClick={signOut}
         />
+        <SettingAction icon="trash" label="Borrar mi cuenta" danger dialog busy={leaving} onClick={askDelete} />
       </ul>
 
       <h2 className="section">Acerca de</h2>
@@ -86,6 +131,19 @@ export function SettingsScreen() {
           busyLabel="Guardando…"
           onSave={(name) => campaignActions.rename(open.campaign.id, name)}
           onDone={close}
+          onCancel={close}
+        />
+      )}
+      {deleting && (
+        <DeleteAccountSheet
+          campaigns={campaigns?.length ?? null}
+          unsaved={registry.unsavedNotes() > 0}
+          exporting={exporting}
+          slow={slow}
+          exported={exported}
+          exportError={exportError}
+          onExport={exportNow}
+          onDelete={deleteAccount}
           onCancel={close}
         />
       )}

@@ -5,7 +5,7 @@ import { LIMITS } from "@vigilia/shared/limits";
 import { clean } from "@vigilia/shared/text";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { request, RequestFailure } from "../api/client.ts";
-import { useOnline, useSlow } from "../api/status.ts";
+import { subscribeOnline, useOnline, useSlow } from "../api/status.ts";
 import type { NoteStatus } from "../components/NotesField.tsx";
 import type { NoticeKind } from "../components/Notice.tsx";
 import type { ToastMessage } from "../components/Toast.tsx";
@@ -51,6 +51,8 @@ export interface Registry {
   /** Notas de esta cuenta que solo están en el teléfono, incluidas las de otras pestañas. */
   unsavedNotes: () => number;
   syncNotes: () => void;
+  /** Manda lo pendiente y espera a que termine, se haya podido guardar o no. */
+  settle: () => Promise<void>;
   /** Sin campañas indicadas, las de toda la cuenta. */
   discardNotes: (campaignIds?: readonly string[]) => void;
   /** Deja de guardar notas, sin borrarlas. */
@@ -62,6 +64,20 @@ interface NoteView {
   status: NoteStatus;
   message?: string | undefined;
   theirs?: NoteEntry["theirs"];
+}
+
+/** Se cumple apenas `done` da verdadero, mirando con cada aviso. */
+function until(sources: readonly ((notify: () => void) => () => void)[], done: () => boolean): Promise<void> {
+  return new Promise((resolve) => {
+    let stops: (() => void)[] = [];
+    const check = () => {
+      if (!done()) return;
+      stops.forEach((stop) => stop());
+      resolve();
+    };
+    stops = sources.map((subscribe) => subscribe(check));
+    check();
+  });
 }
 
 const hasCode = (error: unknown, code: string) => error instanceof RequestFailure && error.code === code;
@@ -417,6 +433,15 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
     },
     unsavedNotes: () => notes.unsaved([...knownCampaigns(), ...ownIds]),
     syncNotes: () => notes.sync(ownIds),
+    settle() {
+      notes.sync(ownIds);
+      const working = ({ campaignId: id, phase }: NoteEntry) => ownIds.includes(id) && (phase === "waiting" || phase === "saving");
+      return until(
+        [saver.subscribe, notes.subscribe, subscribeOnline],
+        // Sin conexión, lo que falta no sale hasta que vuelva: no tiene sentido esperarlo.
+        () => !navigator.onLine || (saver.pending().size === 0 && ![...notes.snapshot().entries.values()].some(working)),
+      );
+    },
     discardNotes: (campaignIds = [...knownCampaigns(), ...ownIds]) => notes.discard(campaignIds),
     stopNotes: notes.stop,
     mark(placeId, visited) {

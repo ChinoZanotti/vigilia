@@ -11,6 +11,7 @@ const noSessions: Sessions = {
   open: () => Promise.reject(new Error("sin base")),
   find: () => Promise.resolve(null),
   close: () => Promise.resolve(),
+  deleteAccount: () => Promise.resolve(),
 };
 
 /** API para pruebas. Junta los registros en `logs`; lo que no se indique queda ficticio. */

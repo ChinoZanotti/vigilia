@@ -108,7 +108,7 @@ test("la última campaña no se puede borrar y se explica cómo empezar de cero"
   expect(account.campaign.name).toBe("Campaña 1");
   await open(page, "/ajustes");
   await expect(page.getByText("Para empezar de cero, creá otra campaña.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Borrar/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Borrar (?!mi cuenta)/ })).toHaveCount(0);
 });
 
 test("si la activa se borró desde otro dispositivo, avisa y pasa a la más nueva", async ({ page, account }) => {

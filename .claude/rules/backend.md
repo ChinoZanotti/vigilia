@@ -29,6 +29,8 @@ Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no bo
 
 **Conflictos:** al guardar una nota se envía `notes_version`; si no coincide, 409 con la versión guardada. No se pisa texto en silencio. Marcar "visitado" no usa versión: gana el último. Reenviar el mismo texto no es un conflicto.
 
+**Cuenta:** `GET /api/me/export` trae todo lo del usuario en una sola consulta, para que sea del mismo momento. `DELETE /api/me` borra la fila de `users` y lo demás cae en cascada, en la misma sentencia: toda tabla nueva con datos de usuarios tiene que colgar de `users`. Quien tome filas de una cuenta toma primero la de `users`: en otro orden se traba con el borrado.
+
 **Topes:** 10 campañas y 500 kB de notas por usuario, comprobados en la misma transacción que escribe, con la fila del usuario tomada (`lockUser`). La última campaña no se borra. Reglas y formas compartidas con el front: `shared/src/api.ts`.
 
 ## Catálogo

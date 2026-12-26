@@ -1,21 +1,28 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { request } from "../api/client.ts";
 import { setActiveId } from "../registry/active.ts";
 import { forgetCampaigns } from "../registry/known.ts";
 import { writeHint } from "./hint.ts";
 
-/** `onClosed` corre apenas el servidor confirma. Cierra la sesión en el servidor y no deja en el teléfono nada de la cuenta. Si falla, la sesión sigue abierta. */
-export function useSignOut() {
+/** Lo que Acceso tiene que contar al llegar. */
+export interface AccessState {
+  deleted?: boolean;
+}
+
+/**
+ * Sale de la cuenta: `close` la cierra o la borra en el servidor y, apenas confirma, corre `onClosed` y no queda en
+ * el teléfono nada de ella. Si `close` falla, la sesión sigue abierta.
+ */
+export function useLeave() {
   const client = useQueryClient();
   const navigate = useNavigate();
-  return async (onClosed: () => void) => {
-    await request("/api/auth/logout", { method: "POST" });
+  return async (close: () => Promise<void>, onClosed: () => void, state: AccessState = {}) => {
+    await close();
     onClosed();
     writeHint(null);
     setActiveId(null);
     forgetCampaigns();
-    await navigate("/acceso", { replace: true });
+    await navigate("/acceso", { replace: true, state });
     client.removeQueries({ queryKey: ["campaigns"] });
     client.removeQueries({ queryKey: ["records"] });
   };

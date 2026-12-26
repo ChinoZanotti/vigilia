@@ -51,7 +51,7 @@ Referencia: OWASP Top 10 y ASVS. Estas reglas valen para todo el proyecto. Si un
 - Fuentes y scripts alojados en el propio sitio, para no abrir la CSP a terceros.
 
 ## Límites de uso
-- Más estrictos en login; por usuario en el resto. Leer todas las notas (60) y guardar (600) tienen además un tope por hora.
+- Más estrictos en login; por usuario en el resto. Leer todas las notas (60), exportar (10) y guardar (600) tienen además un tope por hora.
 - La API está detrás de los proxies de Render. Medido el 26/12/2026: por la URL directa el cliente está a 3 saltos; por el front, a 6. Usá `trust proxy` = 3, nunca más ni `true`: con 6, quien entra directo falsifica su IP.
 - Consecuencia: por el front, `req.ip` es la de un proxy de Render que comparten muchos usuarios. El límite fino usa `clientKey` (`req.ip` más el salto 6) y va antes del amplio por IP; el estricto va por usuario.
 - La IP es aproximada: ningún control depende solo de ella, y el límite de login no puede dejar afuera a todos los usuarios.

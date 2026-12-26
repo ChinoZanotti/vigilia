@@ -51,6 +51,11 @@ export interface PlaceRecord {
 /** Respuesta al guardar: sin el texto, que el front ya tiene y gastaría la cuota de salida. */
 export type SavedRecord = Omit<PlaceRecord, "notes">;
 
+/** Todo lo de una cuenta, para descargarlo. Solo los lugares visitados o con nota. */
+export interface AccountExport {
+  campaigns: (Pick<Campaign, "name" | "createdAt"> & { records: Omit<PlaceRecord, "notesVersion">[] })[];
+}
+
 /** Valores de `error` en /acceso cuando el login no termina bien. */
 export type LoginError = "cancelado" | "espera" | "fallo";
 

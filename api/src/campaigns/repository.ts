@@ -1,5 +1,5 @@
-import type { Campaign, PlaceRecord, SavedRecord, VisitedInput } from "@vigilia/shared/api";
-import { and, asc, count, eq, ne, sql } from "drizzle-orm";
+import type { AccountExport, Campaign, PlaceRecord, SavedRecord, VisitedInput } from "@vigilia/shared/api";
+import { and, asc, count, eq, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { campaigns, placeRecords, users } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
@@ -84,6 +84,24 @@ export async function listRecords(db: Db, userId: string, campaignId: string): P
     .orderBy(asc(placeRecords.placeId));
   if (!rows.length) return null;
   return rows.flatMap(({ record }) => record ?? []);
+}
+
+/** En una sola consulta, para que todo sea del mismo momento. */
+export async function exportCampaigns(db: Db, userId: string): Promise<AccountExport["campaigns"]> {
+  const { placeId, visited, done, notes } = recordColumns;
+  const rows = await db
+    .select({ id: campaigns.id, name: campaigns.name, createdAt: campaigns.createdAt, record: { placeId, visited, done, notes } })
+    .from(campaigns)
+    .leftJoin(placeRecords, and(eq(placeRecords.campaignId, campaigns.id), or(placeRecords.visited, ne(placeRecords.notes, ""))))
+    .where(eq(campaigns.userId, userId))
+    .orderBy(asc(campaigns.createdAt), asc(campaigns.id), asc(placeRecords.placeId));
+  const found = new Map<string, AccountExport["campaigns"][number]>();
+  for (const { id, name, createdAt, record } of rows) {
+    const campaign = found.get(id) ?? { name, createdAt: createdAt.toISOString(), records: [] };
+    if (record) campaign.records.push(record);
+    found.set(id, campaign);
+  }
+  return [...found.values()];
 }
 
 const ofUser = (userId: string, campaignId: string, placeId: string) =>

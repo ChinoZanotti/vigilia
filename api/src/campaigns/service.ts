@@ -1,5 +1,5 @@
 import { systems } from "@vigilia/shared";
-import { LIMITS, type Campaign, type NotesInput, type PlaceRecord, type SavedRecord, type VisitedInput } from "@vigilia/shared/api";
+import { LIMITS, type AccountExport, type Campaign, type NotesInput, type PlaceRecord, type SavedRecord, type VisitedInput } from "@vigilia/shared/api";
 import type { Database } from "../db/client.ts";
 import { AppError, notFound } from "../http/errors.ts";
 import * as repository from "./repository.ts";
@@ -12,6 +12,8 @@ export type Campaigns = ReturnType<typeof createCampaigns>;
 export function createCampaigns({ db, transaction }: Pick<Database, "db" | "transaction">) {
   return {
     list: (userId: string): Promise<Campaign[]> => repository.listCampaigns(db, userId),
+
+    exportAll: async (userId: string): Promise<AccountExport> => ({ campaigns: await repository.exportCampaigns(db, userId) }),
 
     create: (userId: string, name: string): Promise<Campaign> =>
       transaction(async (tx) => {

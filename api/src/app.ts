@@ -16,7 +16,7 @@ const SESSION_COOKIE = "__Host-session";
  * Peticiones por minuto, salvo que diga otra cosa. "client" separa a quienes comparten el proxy de Render; "ip" es el tope
  * amplio de ese proxy. Primero va el fino, para que lo que rechaza no gaste el cupo compartido.
  */
-const LIMITS = { client: 300, ip: 3000, loginClient: 20, login: 600, user: 120, recordsPerHour: 60, writesPerHour: 600 };
+const LIMITS = { client: 300, ip: 3000, loginClient: 20, login: 600, user: 120, recordsPerHour: 60, exportsPerHour: 10, writesPerHour: 600 };
 
 export interface AppOptions {
   /** Origen público del front. Las URL salen de acá, nunca de Host ni X-Forwarded-Host. */
@@ -95,10 +95,20 @@ export function createApp(options: AppOptions): Express {
   // Traen o leen notas: por hora, para que una cuenta no gaste en un rato la cuota mensual de Render y Neon.
   // Lo demora, no lo impide: para eso hace falta el tope global.
   app.get("/api/campaigns/:id/records", limit("records", limits.recordsPerHour, logger, { key, window: "hour" }));
+  app.get("/api/me/export", limit("export", limits.exportsPerHour, logger, { key, window: "hour" }));
   app.use(limit("writes", limits.writesPerHour, logger, { key, window: "hour", skip: (req) => ["GET", "HEAD"].includes(req.method) }));
 
   app.get("/api/me", (_req, res) => {
     res.json({ id: res.locals.userId as string });
+  });
+  app.get("/api/me/export", async (_req, res) => {
+    res.json(await campaigns.exportAll(res.locals.userId as string));
+  });
+  app.delete("/api/me", async (_req, res) => {
+    await sessions.deleteAccount(res.locals.userId as string);
+    logger.info({ event: "account_deleted", requestId: requestId(res) });
+    res.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS);
+    res.status(204).end();
   });
   app.use("/api/campaigns", campaignRoutes(campaigns));
   register?.(app);

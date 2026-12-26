@@ -8,6 +8,7 @@ const paths = {
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4zM8 15a2 2 0 1 0 0 4a2 2 0 0 0 0-4z",
   logout: "M10 4H5v16h5M14 8l4 4l-4 4M18 12H9",
+  export: "M12 15V4M8 8l4-4l4 4M5 14v6h14v-6",
   close: "M6 6l12 12M18 6L6 18",
   back: "M15 5l-7 7l7 7",
   next: "M9 5l7 7l-7 7",

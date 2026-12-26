@@ -16,6 +16,8 @@ export interface Sessions {
   /** Devuelve el id de usuario, o null si la sesión no existe o venció. */
   find: (token: string) => Promise<string | null>;
   close: (token: string) => Promise<void>;
+  /** Borra la cuenta con todo lo suyo: campañas, registros y sesiones de todos sus dispositivos. */
+  deleteAccount: (userId: string) => Promise<void>;
 }
 
 export function createSessions({ db, transaction }: Pick<Database, "db" | "transaction">): Sessions {
@@ -23,16 +25,17 @@ export function createSessions({ db, transaction }: Pick<Database, "db" | "trans
     async open(googleSub, previousToken) {
       const token = randomBytes(32).toString("base64url");
       await transaction(async (tx) => {
-        await tx.delete(sessions).where(or(lte(sessions.expiresAt, sql`now()`), lte(sessions.lastUsedAt, idleLimit)));
-        if (previousToken && isToken(previousToken)) {
-          await tx.delete(sessions).where(eq(sessions.tokenHash, hash(previousToken)));
-        }
         const [user] = await tx
           .insert(users)
           .values({ googleSub })
           .onConflictDoUpdate({ target: users.googleSub, set: { googleSub } })
           .returning({ id: users.id });
         if (!user) throw new Error("No se obtuvo el usuario");
+        // Después del usuario, en el mismo orden que el borrado de la cuenta: al revés se trabarían entre sí.
+        await tx.delete(sessions).where(or(lte(sessions.expiresAt, sql`now()`), lte(sessions.lastUsedAt, idleLimit)));
+        if (previousToken && isToken(previousToken)) {
+          await tx.delete(sessions).where(eq(sessions.tokenHash, hash(previousToken)));
+        }
         // El upsert dejó tomada la fila del usuario: dos ingresos a la vez no duplican la campaña.
         if (!(await countCampaigns(tx, user.id))) await insertCampaign(tx, user.id, "Campaña 1");
         await tx.insert(sessions).values({
@@ -63,6 +66,11 @@ export function createSessions({ db, transaction }: Pick<Database, "db" | "trans
 
     async close(token) {
       if (isToken(token)) await db.delete(sessions).where(eq(sessions.tokenHash, hash(token)));
+    },
+
+    async deleteAccount(userId) {
+      // Lo demás se borra en cascada, en la misma sentencia.
+      await db.delete(users).where(eq(users.id, userId));
     },
   };
 }
