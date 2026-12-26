@@ -1,6 +1,7 @@
 import type { DestinationStream } from "pino";
 import { createApp, type AppOptions } from "../app.ts";
 import type { Sessions } from "../auth/sessions.ts";
+import { createCampaigns } from "../campaigns/service.ts";
 import { createLogger } from "../log.ts";
 
 export const ORIGIN = "https://front.example";
@@ -20,6 +21,10 @@ export function testApp(options: Partial<AppOptions> = {}) {
     origin: ORIGIN,
     logger: createLogger(destination),
     sessions: noSessions,
+    campaigns: createCampaigns({
+      db: null as never,
+      transaction: () => Promise.reject(new Error("sin base")),
+    }),
     google: {
       clientId: CLIENT_ID,
       clientSecret: "secreto-de-prueba",

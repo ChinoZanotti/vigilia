@@ -35,17 +35,24 @@ export function clientKey(req: Request): string {
   return `${ipKeyGenerator(req.ip ?? "")}|${isIP(hop) ? ipKeyGenerator(hop) : ""}`;
 }
 
-/** Límite por minuto, en memoria: alcanza mientras haya una sola instancia. */
-export function limit(name: string, perMinute: number, logger: Logger, key?: (req: Request, res: Response) => string) {
+interface LimitOptions {
+  key?: (req: Request, res: Response) => string;
+  /** Por defecto, un minuto. */
+  window?: "minute" | "hour";
+}
+
+/** En memoria: alcanza mientras haya una sola instancia. */
+export function limit(name: string, max: number, logger: Logger, { key, window = "minute" }: LimitOptions = {}) {
+  const wait = window === "hour" ? "Probá de nuevo más tarde." : "Esperá un minuto y probá de nuevo.";
   return rateLimit({
-    windowMs: 60_000,
-    limit: perMinute,
+    windowMs: window === "hour" ? 3_600_000 : 60_000,
+    limit: max,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     ...(key && { keyGenerator: key }),
     handler: (_req, res) => {
       logger.warn({ event: "rate_limited", limit: name, requestId: requestId(res) });
-      sendError(res, 429, "rate_limited", "Hiciste muchos pedidos seguidos. Esperá un minuto y probá de nuevo.");
+      sendError(res, 429, "rate_limited", `Hiciste muchos pedidos seguidos. ${wait}`);
     },
   });
 }

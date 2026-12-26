@@ -1,11 +1,34 @@
+import type { ApiError, ErrorCode } from "@vigilia/shared/api";
 import type { ErrorRequestHandler, Response } from "express";
 import type { Logger } from "pino";
 
 export const requestId = (res: Response) => res.locals.requestId as string;
 
-export function sendError(res: Response, status: number, code: string, message: string): void {
-  res.status(status).json({ error: { code, message, requestId: requestId(res) } });
+export function sendError(
+  res: Response,
+  status: number,
+  code: ErrorCode,
+  message: string,
+  extra?: Omit<ApiError, "error">,
+): void {
+  res.status(status).json({ error: { code, message, requestId: requestId(res) }, ...extra } satisfies ApiError);
 }
+
+/** Error previsto, con un mensaje que puede ver el usuario. */
+export class AppError extends Error {
+  readonly status: number;
+  readonly publicCode: ErrorCode;
+  readonly extra: Omit<ApiError, "error"> | undefined;
+
+  constructor(status: number, publicCode: ErrorCode, message: string, extra?: Omit<ApiError, "error">) {
+    super(message);
+    this.status = status;
+    this.publicCode = publicCode;
+    this.extra = extra;
+  }
+}
+
+export const notFound = () => new AppError(404, "not_found", "No encontramos lo que buscás.");
 
 /** Solo códigos con forma de constante: el mensaje y la causa pueden traer datos sensibles. */
 export function errorCode(error: unknown): string | undefined {
@@ -29,6 +52,12 @@ export const errorHandler =
   // Express reconoce los manejadores de error por sus cuatro parámetros.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   (error: unknown, _req, res, _next) => {
+    if (error instanceof AppError && !res.headersSent) {
+      // Sin el detalle: en un conflicto lleva la nota.
+      logger.info({ event: "request_rejected", requestId: requestId(res), code: error.publicCode });
+      sendError(res, error.status, error.publicCode, error.message, error.extra);
+      return;
+    }
     const status = clientStatus(error);
     if (status !== null && !res.headersSent) {
       sendError(res, status, "bad_request", "La petición no es válida.");

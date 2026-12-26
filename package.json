@@ -19,7 +19,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "node scripts/test.ts",
     "test:e2e": "playwright test",
-    "db:generate": "npm run db:generate -w api",
+    "db:generate": "npm run db:generate -w api --",
     "db:migrate": "node scripts/migrate.ts",
     "tokens": "node web/scripts/tokens.ts"
   },
