@@ -7,3 +7,7 @@ App web para acompañar partidas de ISS Vanguard: marcá los lugares que ya visi
 **Estado:** en preparación, todavía sin código.
 
 Tecnología prevista: React, Node con Express y Postgres.
+
+## Licencia
+
+El código está bajo la [licencia MIT](LICENSE). La licencia no cubre el nombre ni los contenidos de ISS Vanguard, que son de sus titulares, ni el nombre y el logo de Vigilia.

@@ -35,6 +35,7 @@ Todos los sistemas y lugares se ven desde el inicio: el libro de mapas está a l
 | Repositorio | Público en GitHub, sin `reglamento/` ni `tareas.md` |
 | Dominio | Sin dominio propio: subdominios de `onrender.com` |
 | Alojamiento | Render y Neon en planes gratuitos |
+| Licencia | MIT para el código. No cubre ISS Vanguard ni el nombre y logo de Vigilia |
 
 No las cambies sin consultarlo.
 
