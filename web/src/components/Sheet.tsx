@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useSlow } from "../api/status.ts";
 import { Icon, Spinner } from "./Icon.tsx";
+import { useKeyboardInset } from "./useKeyboardInset.ts";
 
 interface SheetProps {
   title: string;
@@ -22,6 +23,7 @@ export function Sheet({ title, text, children, cancelLabel = "Cancelar", confirm
   const cancel = useRef<HTMLButtonElement>(null);
   const id = useId();
   const slow = useSlow(busy);
+  useKeyboardInset(dialog);
   useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();

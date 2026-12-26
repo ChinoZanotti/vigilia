@@ -48,6 +48,7 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 - WCAG 2.2 AA. Áreas táctiles de 44 px como mínimo, foco visible y uso completo con teclado.
 - Elementos HTML nativos antes que ARIA. Etiqueta en todo botón de icono.
 - La letra va en `rem` y respeta el tamaño del navegador: probá cada pantalla también al 200%.
+- El teclado del celular tapa lo que está fijo abajo: `Sheet` lo esquiva con `useKeyboardInset`. Toda hoja con un campo va dentro de `Sheet`.
 - Los diálogos atrapan el foco, cierran con Escape y lo devuelven al cerrar.
 - Respetá `prefers-reduced-motion`.
 
