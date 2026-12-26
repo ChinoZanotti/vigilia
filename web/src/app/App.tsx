@@ -8,8 +8,9 @@ import { NotFoundScreen } from "../screens/NotFoundScreen.tsx";
 import { SettingsScreen } from "../screens/SettingsScreen.tsx";
 import { PlaceScreen } from "../screens/PlaceScreen.tsx";
 import { PlanetsScreen } from "../screens/PlanetsScreen.tsx";
+import { PrivacyScreen } from "../screens/PrivacyScreen.tsx";
 import { SystemsScreen } from "../screens/SystemsScreen.tsx";
-import { Shell } from "./Shell.tsx";
+import { PUBLIC_PATH, Shell } from "./Shell.tsx";
 
 const queries = new QueryClient({ defaultOptions: { queries: { retry: shouldRetry, retryDelay } } });
 
@@ -46,6 +47,7 @@ const router = createBrowserRouter([
           { path: "/lugares/:placeId", Component: PlaceScreen },
           { path: "/sistemas", Component: SystemsScreen },
           { path: "/ajustes", Component: SettingsScreen },
+          { path: PUBLIC_PATH, Component: PrivacyScreen },
         ],
       },
       { path: "*", Component: NotFoundScreen },

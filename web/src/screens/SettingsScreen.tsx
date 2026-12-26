@@ -7,7 +7,7 @@ import { useSlow } from "../api/status.ts";
 import { useShell } from "../app/Shell.tsx";
 import { CampaignNameSheet } from "../components/CampaignNameSheet.tsx";
 import { Icon } from "../components/Icon.tsx";
-import { IconButton, SettingAction, SettingRow } from "../components/SettingRow.tsx";
+import { IconButton, SettingAction, SettingLink, SettingRow } from "../components/SettingRow.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { TextField } from "../components/TextField.tsx";
 import { TOTAL_PLACES } from "../catalog/filter.ts";
@@ -111,6 +111,9 @@ export function SettingsScreen() {
       </ul>
 
       <h2 className="section">Acerca de</h2>
+      <ul className="list">
+        <SettingLink label="Privacidad" to="/privacidad" />
+      </ul>
       <p className="hint">App no oficial. No afiliada a Awaken Realms</p>
 
       {open?.sheet === "create" && (

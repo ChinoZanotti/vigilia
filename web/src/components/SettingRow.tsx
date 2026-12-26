@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { Icon, type IconName } from "./Icon.tsx";
 
 /** Fila de Ajustes con acciones propias. */
@@ -33,6 +34,18 @@ export function SettingAction({ label, icon, busy = false, danger = false, dialo
         <span className="name">{label}</span>
         <Icon name="next" />
       </button>
+    </li>
+  );
+}
+
+/** Fila de Ajustes que lleva a otra pantalla. */
+export function SettingLink({ label, to }: { label: string; to: string }) {
+  return (
+    <li className="setting">
+      <Link className="go" to={to} state={{ inside: true }}>
+        <span className="name">{label}</span>
+        <Icon name="next" />
+      </Link>
     </li>
   );
 }

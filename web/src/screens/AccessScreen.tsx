@@ -2,7 +2,7 @@ import "@fontsource/google-sans/latin-500.css";
 import type { LoginError } from "@vigilia/shared/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Navigate, useLocation, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { request, RequestFailure } from "../api/client.ts";
 import { useOnline, useSlow } from "../api/status.ts";
 import symbol from "../assets/simbolo.svg";
@@ -78,6 +78,9 @@ export function AccessScreen() {
       {!down && <GoogleButton state={button} onClick={() => writeHint("pending")} />}
       <p className="hint">Si no te deja entrar, abrí Vigilia en el navegador del teléfono.</p>
       <p className="hint">App no oficial. No afiliada a Awaken Realms</p>
+      <Link className="link" to="/privacidad" state={{ inside: true }}>
+        Privacidad
+      </Link>
     </main>
   );
 }
