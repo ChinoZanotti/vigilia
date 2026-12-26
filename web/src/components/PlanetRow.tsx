@@ -10,14 +10,16 @@ interface PlanetRowProps {
   landing: boolean;
   /** null: todavía no se sabe. */
   visited: boolean | null;
+  /** «Nada pendiente». */
+  done: boolean;
   hasNote: boolean;
   disabled: boolean;
   onToggle: () => void;
 }
 
-export function PlanetRow({ id, code, alias, landing, visited, hasNote, disabled, onToggle }: PlanetRowProps) {
+export function PlanetRow({ id, code, alias, landing, visited, done, hasNote, disabled, onToggle }: PlanetRowProps) {
   return (
-    <li className="row">
+    <li className={done ? "row done" : "row"}>
       <VisitedToggle
         id={`visitado-${id}`}
         name={alias ? `${code}, ${alias}` : code}
@@ -29,9 +31,15 @@ export function PlanetRow({ id, code, alias, landing, visited, hasNote, disabled
         <span className="name">
           <span className="code">{code}</span>
           {alias && <span className="alias">{alias}</span>}
-          {(landing || hasNote) && (
+          {(landing || done || hasNote) && (
             <span className="tags">
               {landing && <Badge />}
+              {done && (
+                <span className="tags meta">
+                  <Icon name="flag" size={16} />
+                  Nada pendiente
+                </span>
+              )}
               {hasNote && (
                 <span className="tags meta">
                   <Icon name="note" size={16} />

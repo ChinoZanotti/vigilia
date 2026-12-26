@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useFocusFallback } from "./useFocusFallback.ts";
 
 export interface ToastMessage {
@@ -22,6 +22,15 @@ function duration(): number {
 export function Toast({ message, onClose }: ToastProps) {
   const slot = useRef<HTMLDivElement>(null);
   const key = message?.key;
+  // Con letra grande y un nombre largo ocupa varios renglones: la página reserva ese alto (base.css).
+  useLayoutEffect(() => {
+    const page = document.documentElement.style;
+    if (key === undefined || !slot.current) return;
+    page.setProperty("--toast", `${slot.current.offsetHeight}px`);
+    return () => {
+      page.removeProperty("--toast");
+    };
+  }, [key]);
   useEffect(() => {
     const element = slot.current;
     if (key === undefined || !element) return;

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useShell } from "../app/Shell.tsx";
-import { isVisited } from "../catalog/filter.ts";
+import { isDone, isVisited } from "../catalog/filter.ts";
 import { Badge } from "../components/Badge.tsx";
 import { ConflictDialog } from "../components/ConflictDialog.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { NotesField } from "../components/NotesField.tsx";
+import { Switch } from "../components/Switch.tsx";
 import { TopBar } from "../components/TopBar.tsx";
 import { findPlace, fullName } from "../registry/names.ts";
 import { NotFoundScreen } from "./NotFoundScreen.tsx";
@@ -51,6 +52,15 @@ function PlaceDetail({ place, system }: NonNullable<ReturnType<typeof findPlace>
             ? "Visitado"
             : "Marcar como visitado"}
       </button>
+      {visited && (
+        <Switch
+          id={`pendiente-${place.id}`}
+          label="Nada pendiente"
+          checked={isDone(records, place.id)}
+          disabled={!registry.canSave}
+          onChange={(done) => registry.markDone(place.id, done)}
+        />
+      )}
       <NotesField
         value={note.value}
         status={note.status}

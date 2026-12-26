@@ -22,7 +22,7 @@ export function VisitedToggle({ id, name, visited, disabled, onToggle }: Visited
       disabled={disabled || unknown}
       onClick={onToggle}
     >
-      <span data-state={unknown ? "unknown" : visited ? "visited" : "pending"}>{visited && <Icon name="check" />}</span>
+      <span data-state={unknown ? "unknown" : visited ? "visited" : "unvisited"}>{visited && <Icon name="check" />}</span>
     </button>
   );
 }

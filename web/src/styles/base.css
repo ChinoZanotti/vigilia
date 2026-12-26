@@ -8,7 +8,7 @@ html {
   /* En rem: con letra grande el encabezado y el aviso ocupan más renglones. */
   --above: calc(max(var(--size-target) + var(--space-6), 5rem) + env(safe-area-inset-top));
   --below: calc(var(--size-target) + 2 * var(--space-6) + env(safe-area-inset-bottom));
-  --below-toast: calc(var(--below) + 5.5rem);
+  --below-toast: calc(var(--below) + max(5.5rem, var(--toast, 0px)));
   scroll-padding: var(--above) 0 var(--below);
 }
 html:has(.toast) {

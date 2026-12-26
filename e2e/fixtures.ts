@@ -11,6 +11,9 @@ const ORIGIN = "http://localhost:4173";
 interface Account {
   campaign: Campaign;
   setVisited: (placeId: string, visited?: boolean) => Promise<void>;
+  setDone: (placeId: string) => Promise<void>;
+  /** Lugares con «nada pendiente» guardado. */
+  done: () => Promise<string[]>;
   /** `version`: la guardada hasta ahora. */
   setNotes: (placeId: string, notes: string, version?: number) => Promise<void>;
   /** Texto guardado de verdad. */
@@ -60,6 +63,8 @@ export const test = base.extend<{ account: Account }>({
     await use({
       campaign,
       setVisited: (placeId, visited = true) => put(`${placeId}/visited`, { visited }),
+      setDone: (placeId) => put(`${placeId}/visited`, { visited: true, done: true }),
+      done: async () => (await readRecords(campaign.id)).filter((record) => record.done).map((record) => record.placeId),
       setNotes: (placeId, notes, notesVersion = 0) => put(`${placeId}/notes`, { notes, notesVersion }),
       note: async (placeId, id = campaign.id) => (await readRecords(id)).find((record) => record.placeId === placeId)?.notes,
       addCampaign: async (name) =>

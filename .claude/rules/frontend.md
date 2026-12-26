@@ -12,15 +12,15 @@ paths:
 - Reutilizá sus componentes (`project/components/`), con los mismos nombres y props. Adaptalos a TypeScript; no uses el `bundle.js` tal cual.
 - **Si falta algo o no alcanza:** proponé el cambio al usuario, actualizá primero el sistema de diseño y después el código. Nunca al revés ni con excepciones locales.
 
-Componentes de la versión 1: Icon, Button, IconButton, GoogleButton, SearchBar, FilterChips, VisitedToggle, Badge, PlanetRow, SystemCard, ProgressBar, NotesField, TextField, CampaignSelector, SettingRow, TopBar, BottomNav, Sheet, ConflictDialog, Toast, Notice, EmptyState.
-Sin uso todavía: SegmentedControl, Switch, Stepper, CrewCard.
+Componentes de la versión 1: Icon, Button, IconButton, GoogleButton, SearchBar, FilterChips, VisitedToggle, Badge, PlanetRow, SystemCard, ProgressBar, NotesField, TextField, CampaignSelector, SettingRow, TopBar, BottomNav, Sheet, ConflictDialog, Toast, Notice, EmptyState, Switch.
+Sin uso todavía: SegmentedControl, Stepper, CrewCard.
 Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 
 ## Pantallas
 - Acceso, Planetas, Sistemas, Lugar, Ajustes, Privacidad y No encontrado. Rutas, contenido y estados: `project/pantallas.md`.
 - No hay detalle de sistema: al tocar un sistema se abre su grupo en Planetas.
 - Barra inferior: Planetas, Sistemas y Ajustes. Tripulación no aparece hasta que exista.
-- Filtros de Planetas: Todos, Pendientes y Visitados, excluyentes; Aterrizaje se combina con cualquiera.
+- Filtros de Planetas: Todos, Sin visitar y Visitados, excluyentes; Aterrizaje se combina con cualquiera.
 - El número del lugar en el mapa no se muestra: el usuario lo descartó.
 - Vocabulario: la sección es "Planetas"; cada elemento, "lugar".
 
@@ -31,16 +31,18 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 - Borrar una campaña pide escribir su nombre, sin mirar mayúsculas ni espacios de más; los acentos cuentan. Siempre queda al menos una.
 - Cerrar sesión no pide confirmación. Espera a que terminen los guardados en curso; si falla, se avisa y la sesión sigue abierta. Las demás pestañas se vacían solas.
 - Nunca muestres "no visitado" antes de tener el dato: `visited: null` se ve punteado.
-- La fila marcada con el filtro Pendientes activo no desaparece hasta cambiar de filtro. Al volver de un lugar se conservan búsqueda, filtros y posición.
+- La fila marcada con el filtro Sin visitar activo no desaparece hasta cambiar de filtro. Al volver de un lugar se conservan búsqueda, filtros y posición.
 - Para abrir Planetas sin esperar a la API se guarda en el teléfono un indicador de "hubo sesión", nunca un token.
 - Marcar "visitado" es inmediato y ofrece Deshacer 6 segundos. Se guarda de a un pedido por lugar y queda lo último (`registry/saver.ts`); si falla, la marca vuelve atrás y lo pendiente queda en el `Notice` con Reintentar hasta resolverse. Sin conexión no se puede marcar. Desmarcar no borra la nota.
+- «Nada pendiente» se marca en Lugar, solo sobre un visitado; en la lista la fila queda hundida, con bandera y texto. Desmarcar visitado la quita también, el aviso lo dice y Deshacer devuelve las dos. Nunca la sugieras ni muestres "pendiente" en los demás lugares.
+- Al tocar memoria o guardado, `visited` y `done` salen siempre del mismo origen. Volver a marcar visitado con un guardado en viaje manda `done: false`: si no, reviviría.
 - En la fase 8, Ajustes no muestra Exportar, Borrar mi cuenta ni Privacidad: se agregan cuando funcionen (fase 9).
 - Ante un 409, se muestran las dos versiones de la nota y elige el usuario. La hoja no se abre sola mientras escribe: queda Resolver. Descartar una versión ofrece Deshacer. Juntar pone primero la guardada y abajo la del teléfono.
 - Cerrar sesión con notas sin guardar avisa cuántas son y deja elegir.
 
 ## Reglas visuales
 - Un solo tema, Noche: oscuro con fondo azul. Sin modo claro, sin selector y sin seguir la preferencia del teléfono (`prefers-color-scheme`).
-- `primary`: acción principal. `visited`: solo visitado o avance. `accent`: aterrizaje y avisos.
+- `primary`: acción principal. `visited`: solo visitado, nada pendiente o avance. `accent`: aterrizaje y avisos.
 - Ningún estado depende solo del color.
 - Jost para la interfaz e IBM Plex Mono para códigos, alojadas en el propio sitio. Única excepción: el botón de Google lleva Google Sans Medium, porque lo pide su guía de marca. No copies el `@import` de Google Fonts del sistema.
 - Textos cortos, con voseo: "Marcá lo que visitaste".

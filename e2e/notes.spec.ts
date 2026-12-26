@@ -66,10 +66,10 @@ test("marca desde el lugar y se puede deshacer", async ({ page, account }) => {
   expect(await account.note("s03-3")).toBe("Hola");
 });
 
-test("marcado desde el lugar, sigue en Pendientes al volver", async ({ page, account }) => {
+test("marcado desde el lugar, sigue en Sin visitar al volver", async ({ page, account }) => {
   expect(account.campaign.visited).toBe(0);
   await open(page);
-  await page.getByRole("button", { name: "Pendientes" }).click();
+  await page.getByRole("button", { name: "Sin visitar" }).click();
   await row(page, "Pelúcido").getByRole("link").click();
   await page.getByRole("button", { name: "Marcar como visitado" }).click();
   await page.getByRole("link", { name: "Volver" }).click();

@@ -14,7 +14,7 @@ import { phoneDrafts } from "./drafts.ts";
 import { knownCampaigns, rememberCampaigns } from "./known.ts";
 import { placeName } from "./names.ts";
 import { createNotes, entryOf, isConfirmed, type NoteEntry, type Resolution } from "./notes.ts";
-import { createSaver, pendingFor, type Failed, type Target } from "./saver.ts";
+import { applyMark, bodyOf, createSaver, pendingFor, type Failed, type Mark, type Target } from "./saver.ts";
 
 /** Leer los registros tiene un tope de 60 por hora: lo leído vale unos minutos. */
 const FRESH = 5 * 60_000;
@@ -39,6 +39,8 @@ export interface Registry {
   /** Hay marcas o notas guardándose. */
   saving: boolean;
   mark: (placeId: string, visited: boolean) => void;
+  /** «Nada pendiente», solo sobre un visitado. */
+  markDone: (placeId: string, done: boolean) => void;
   noteOf: (placeId: string) => NoteView;
   hasNote: (placeId: string) => boolean;
   editNote: (placeId: string, text: string) => void;
@@ -77,9 +79,9 @@ export async function patchQuery<T>(client: QueryClient, queryKey: readonly unkn
   return next;
 }
 
-async function saveVisited(client: QueryClient, { campaignId, placeId }: Target, visited: boolean) {
+async function saveMark(client: QueryClient, { campaignId, placeId }: Target, mark: Mark) {
   const path = `/api/campaigns/${campaignId}/places/${placeId}/visited`;
-  const saved = await request<SavedRecord>(path, { method: "PUT", body: { visited } });
+  const saved = await request<SavedRecord>(path, { method: "PUT", body: bodyOf[mark] });
   const records = await patchQuery<PlaceRecord[]>(client, recordsKey(campaignId), (old) => {
     const before = old.find((record) => record.placeId === placeId);
     // La respuesta no trae el texto. Si la nota cambió en otro lado, tomar la versión nueva con el texto viejo
@@ -102,10 +104,12 @@ const failedText = (failed: readonly Failed[]) =>
 function useMarks(client: QueryClient, notify: Notify, signIn: () => void) {
   const [marks] = useState(() => {
     const saver = createSaver({
-      save: (target, visited) => saveVisited(client, target, visited),
+      save: (target, mark) => saveMark(client, target, mark),
       // Sin sesión o sin campaña no sirve insistir.
       canRetry: (error) => !hasCode(error, "unauthenticated") && !hasCode(error, "not_found"),
-      onFailed(target, _visited, error) {
+      // Sin una respuesta entera no se sabe si llegó a guardarse.
+      isUncertain: (error) => error instanceof RequestFailure && (error.code === null || error.status >= 500),
+      onFailed(target, _mark, error, unsure) {
         const place = placeName(target.placeId);
         if (hasCode(error, "unauthenticated")) {
           void client.invalidateQueries({ queryKey: CAMPAIGNS });
@@ -117,17 +121,14 @@ function useMarks(client: QueryClient, notify: Notify, signIn: () => void) {
           notify({ text: `No se guardó el cambio en ${place}.` });
           return;
         }
-        // Sin una respuesta entera no se sabe si llegó a guardarse.
-        if (error instanceof RequestFailure && (error.code === null || error.status >= 500)) {
-          void client.invalidateQueries({ queryKey: recordsKey(target.campaignId) });
-        }
+        if (unsure) void client.invalidateQueries({ queryKey: recordsKey(target.campaignId) });
         const reason = hasCode(error, "rate_limited") ? ` ${(error as RequestFailure).message}` : "";
         notify({ text: failedText(saver.failed()) + reason, action: { label: "Reintentar", run: retry } });
       },
     });
     // Los avisos siguen a la vista aunque se corte la conexión: hay que mirarla al tocar.
-    const change = (target: Target, visited: boolean): boolean => {
-      if (navigator.onLine) saver.set(target, visited);
+    const change = (target: Target, mark: Mark): boolean => {
+      if (navigator.onLine) saver.set(target, mark);
       else notify({ text: `Sin conexión. No se cambió ${placeName(target.placeId)}.` });
       return navigator.onLine;
     };
@@ -148,8 +149,8 @@ async function saveNote(client: QueryClient, { campaignId, placeId }: Target, no
   const remember = (saved: PlaceRecord) =>
     patchQuery<PlaceRecord[]>(client, recordsKey(campaignId), (old) => {
       const before = old.find((record) => record.placeId === placeId);
-      // La marca tiene su propio guardado y puede ser más nueva que esta respuesta.
-      return [...old.filter((record) => record !== before), { ...saved, visited: before?.visited ?? saved.visited }];
+      // Las marcas tienen su propio guardado y pueden ser más nuevas que esta respuesta: las dos salen del mismo lado.
+      return [...old.filter((record) => record !== before), { ...saved, visited: (before ?? saved).visited, done: (before ?? saved).done }];
     });
   try {
     const path = `/api/campaigns/${campaignId}/places/${placeId}/notes`;
@@ -194,11 +195,10 @@ function useNotes(client: QueryClient) {
   return { notes, ...useSyncExternalStore(notes.subscribe, notes.snapshot) };
 }
 
-/** Lleva el foco a la fila de un lugar o, si no está o no se puede usar, al título. */
-function focusRow(placeId: string) {
-  const row = document.getElementById(`visitado-${placeId}`);
-  const usable = row instanceof HTMLButtonElement && !row.disabled;
-  (usable ? row : document.querySelector("h1"))?.focus({ preventScroll: true });
+/** Lleva el foco al primero de estos botones que esté y se pueda usar o, si no hay, al título. */
+function focusFirst(ids: readonly string[]) {
+  const usable = ids.map((id) => document.getElementById(id)).find((found) => found instanceof HTMLButtonElement && !found.disabled);
+  (usable ?? document.querySelector("h1"))?.focus({ preventScroll: true });
 }
 
 interface RegistryOptions {
@@ -250,9 +250,10 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
     const map = new Map(records.data.map((record) => [record.placeId, record]));
     for (const key of pending.keys()) {
       const placeId = key.slice(key.indexOf("/") + 1);
-      const visited = pendingFor(pending, { campaignId, placeId });
-      if (visited === undefined) continue;
-      map.set(placeId, { placeId, notes: "", notesVersion: 0, ...map.get(placeId), visited });
+      const mark = pendingFor(pending, { campaignId, placeId });
+      if (!mark) continue;
+      const before = map.get(placeId);
+      map.set(placeId, { placeId, notes: "", notesVersion: 0, ...before, ...applyMark(before, mark) });
     }
     return map;
   }, [records.data, campaignId, pending]);
@@ -287,9 +288,12 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
   }, [notes, owned, canSave]);
 
   // Si al releer resulta que sí se había guardado, no hay nada que reintentar.
-  const unsaved = failed.filter(
-    ({ campaignId: id, placeId, visited }) => id !== campaignId || !byPlace || (byPlace.get(placeId)?.visited ?? false) !== visited,
-  );
+  const unsaved = failed.filter(({ campaignId: id, placeId, mark }) => {
+    if (id !== campaignId || !byPlace) return true;
+    const now = byPlace.get(placeId);
+    const wanted = applyMark(now, mark);
+    return (now?.visited ?? false) !== wanted.visited || (now?.done ?? false) !== wanted.done;
+  });
 
   const reload = () => {
     // Se cancela lo que esté esperando: si no, el botón no haría nada hasta el próximo reintento.
@@ -338,6 +342,22 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
     onNotice = () => notes.sync(ownIds);
   }
 
+  /** Guarda una marca y ofrece volver a como estaba. */
+  const markWithUndo = (placeId: string, mark: Mark, undo: Mark, text: string, focus: readonly string[]) => {
+    if (!campaignId) return;
+    const to = { campaignId, placeId };
+    if (!change(to, mark)) return;
+    notify({
+      text: `${text}: ${placeName(placeId)}`,
+      action: {
+        label: "Deshacer",
+        run: () => {
+          change(to, undo);
+          focusFirst(focus);
+        },
+      },
+    });
+  };
   const target = (placeId: string): Target => ({ campaignId: campaignId ?? "", placeId });
   const savedNote = (placeId: string) => {
     if (!records.data) return null;
@@ -402,19 +422,23 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
     discardNotes: (campaignIds = [...knownCampaigns(), ...ownIds]) => notes.discard(campaignIds),
     stopNotes: notes.stop,
     mark(placeId, visited) {
-      if (!campaignId) return;
-      const target = { campaignId, placeId };
-      if (!change(target, visited)) return;
-      notify({
-        text: `${visited ? "Marcado como visitado" : "Ya no figura como visitado"}: ${placeName(placeId)}`,
-        action: {
-          label: "Deshacer",
-          run: () => {
-            change(target, !visited);
-            focusRow(placeId);
-          },
-        },
-      });
+      const focus = [`visitado-${placeId}`];
+      if (visited) {
+        // Si un cambio en viaje, o uno que falló, pudo haber puesto «nada pendiente», conservarlo lo haría volver.
+        const mayBeDone =
+          pendingFor(pending, target(placeId)) !== undefined ||
+          failed.some((failure) => failure.campaignId === campaignId && failure.placeId === placeId && failure.mark === "done");
+        markWithUndo(placeId, mayBeDone ? "reopened" : "visited", "unvisited", "Marcado como visitado", focus);
+        return;
+      }
+      const wasDone = byPlace?.get(placeId)?.done ?? false;
+      const text = wasDone ? "Se quitaron «Visitado» y «Nada pendiente»" : "Ya no figura como visitado";
+      markWithUndo(placeId, "unvisited", wasDone ? "done" : "reopened", text, focus);
+    },
+    markDone(placeId, done) {
+      const focus = [`pendiente-${placeId}`, `visitado-${placeId}`];
+      if (done) markWithUndo(placeId, "done", "reopened", "Nada pendiente", focus);
+      else markWithUndo(placeId, "reopened", "done", "Se quitó «Nada pendiente»", focus);
     },
   };
 }

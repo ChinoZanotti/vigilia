@@ -2,7 +2,7 @@ import { systems, type System } from "@vigilia/shared";
 import type { PlaceRecord } from "@vigilia/shared/api";
 import { searchCatalog } from "./search.ts";
 
-export type StatusFilter = "all" | "pending" | "visited";
+export type StatusFilter = "all" | "unvisited" | "visited";
 export interface Filters {
   text: string;
   status: StatusFilter;
@@ -17,6 +17,9 @@ export const TOTAL_PLACES = systems.reduce((sum, system) => sum + system.places.
 type Records = ReadonlyMap<string, PlaceRecord> | null;
 
 export const isVisited = (records: NonNullable<Records>, placeId: string) => records.get(placeId)?.visited ?? false;
+
+/** «Nada pendiente»: solo cuenta sobre un visitado. */
+export const isDone = (records: NonNullable<Records>, placeId: string) => isVisited(records, placeId) && (records.get(placeId)?.done ?? false);
 
 /** Cantidad de visitados de un sistema, o null si todavía no se conoce el registro. */
 export const countVisited = (system: System, records: Records) =>

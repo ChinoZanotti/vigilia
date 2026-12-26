@@ -1,18 +1,45 @@
+import type { PlaceRecord, VisitedInput } from "@vigilia/shared/api";
+
+/**
+ * Lo que se pide para un lugar. Es un texto y no un objeto porque al volver un pedido se compara con lo último.
+ * `visited` conserva «nada pendiente» si otro dispositivo lo puso; `reopened` lo quita.
+ */
+export type Mark = "unvisited" | "visited" | "done" | "reopened";
+
+export const bodyOf: Readonly<Record<Mark, VisitedInput>> = {
+  unvisited: { visited: false },
+  visited: { visited: true },
+  done: { visited: true, done: true },
+  reopened: { visited: true, done: false },
+};
+
+type Marks = Pick<PlaceRecord, "visited" | "done">;
+
+/** Cómo queda un lugar al aplicar lo pedido. */
+export function applyMark(before: Marks | undefined, mark: Mark): Marks {
+  const { visited, done = before?.done ?? false } = bodyOf[mark];
+  return { visited, done: visited && done };
+}
 export interface Target {
   campaignId: string;
   placeId: string;
 }
 
 interface SaverOptions {
-  save: (target: Target, visited: boolean) => Promise<void>;
+  save: (target: Target, mark: Mark) => Promise<void>;
   /** Falso si insistir no sirve, como cuando la campaña ya no existe. */
   canRetry: (error: unknown) => boolean;
-  /** No se pudo guardar lo último que se pidió: la marca ya volvió atrás. */
-  onFailed: (target: Target, visited: boolean, error: unknown) => void;
+  /** Verdadero si no se sabe si llegó a guardarse. */
+  isUncertain: (error: unknown) => boolean;
+  /**
+   * No se pudo guardar lo último que se pidió: la marca ya volvió atrás. `unsure`: este pedido o uno anterior
+   * pudo haberse guardado igual, y lo que se muestra puede no ser lo que hay en el servidor.
+   */
+  onFailed: (target: Target, mark: Mark, error: unknown, unsure: boolean) => void;
 }
 
 export interface Failed extends Target {
-  visited: boolean;
+  mark: Mark;
 }
 
 const keyOf = ({ campaignId, placeId }: Target) => `${campaignId}/${placeId}`;
@@ -21,11 +48,11 @@ const keyOf = ({ campaignId, placeId }: Target) => `${campaignId}/${placeId}`;
  * Guarda las marcas de a una por lugar. Si se toca varias veces mientras viaja un pedido, al volver se manda
  * solo lo último: así los cambios no se cruzan en el camino.
  */
-export function createSaver({ save, canRetry, onFailed }: SaverOptions) {
-  const wanted = new Map<string, boolean>();
+export function createSaver({ save, canRetry, isUncertain, onFailed }: SaverOptions) {
+  const wanted = new Map<string, Mark>();
   const failed = new Map<string, Failed>();
   const listeners = new Set<() => void>();
-  let snapshot: ReadonlyMap<string, boolean> = new Map();
+  let snapshot: ReadonlyMap<string, Mark> = new Map();
   let failures: readonly Failed[] = [];
   const publish = () => {
     snapshot = new Map(wanted);
@@ -35,29 +62,32 @@ export function createSaver({ save, canRetry, onFailed }: SaverOptions) {
 
   async function run(target: Target): Promise<void> {
     const key = keyOf(target);
+    let unsure = false;
     for (;;) {
-      const sent = wanted.get(key) ?? false;
+      const sent = wanted.get(key);
+      if (!sent) return;
       let failure: { error: unknown } | null = null;
       try {
         await save(target, sent);
       } catch (error) {
         failure = { error };
       }
+      unsure = failure !== null && (unsure || isUncertain(failure.error));
       // Cambió mientras viajaba. Aunque haya fallado, se manda lo nuevo: pudo haberse guardado igual.
       if (wanted.get(key) !== sent) continue;
       wanted.delete(key);
-      if (failure && canRetry(failure.error)) failed.set(key, { ...target, visited: sent });
+      if (failure && canRetry(failure.error)) failed.set(key, { ...target, mark: sent });
       publish();
-      if (failure) onFailed(target, sent, failure.error);
+      if (failure) onFailed(target, sent, failure.error, unsure);
       return;
     }
   }
 
-  function set({ campaignId, placeId }: Target, visited: boolean): void {
+  function set({ campaignId, placeId }: Target, mark: Mark): void {
     const target = { campaignId, placeId };
     const key = keyOf(target);
     const busy = wanted.has(key);
-    wanted.set(key, visited);
+    wanted.set(key, mark);
     failed.delete(key);
     publish();
     if (!busy) void run(target);
@@ -66,7 +96,7 @@ export function createSaver({ save, canRetry, onFailed }: SaverOptions) {
   return {
     set,
     /** Vuelve a mandar todo lo que falló y sigue sin resolverse. */
-    retry: () => [...failed.values()].forEach((failure) => set(failure, failure.visited)),
+    retry: () => [...failed.values()].forEach((failure) => set(failure, failure.mark)),
     /** Lo que no se pudo guardar. Cada lugar sale de acá al volver a tocarlo. */
     failed: () => failures,
     /** Lo pedido y todavía sin confirmar. */
@@ -79,4 +109,4 @@ export function createSaver({ save, canRetry, onFailed }: SaverOptions) {
 }
 
 /** Lo que se muestra de un lugar: lo pedido tiene prioridad sobre lo guardado. */
-export const pendingFor = (pending: ReadonlyMap<string, boolean>, target: Target) => pending.get(keyOf(target));
+export const pendingFor = (pending: ReadonlyMap<string, Mark>, target: Target) => pending.get(keyOf(target));

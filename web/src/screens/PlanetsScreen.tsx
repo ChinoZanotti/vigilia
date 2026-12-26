@@ -1,7 +1,7 @@
 import { systems } from "@vigilia/shared";
 import { useMemo } from "react";
 import { useShell } from "../app/Shell.tsx";
-import { countVisited, filterCatalog, isVisited, NO_FILTERS, type StatusFilter } from "../catalog/filter.ts";
+import { countVisited, filterCatalog, isDone, isVisited, NO_FILTERS, type StatusFilter } from "../catalog/filter.ts";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { FilterChips } from "../components/FilterChips.tsx";
 import { PlanetRow } from "../components/PlanetRow.tsx";
@@ -22,7 +22,7 @@ export function PlanetsScreen() {
         label="Filtrar lugares"
         options={[
           { id: "all", label: "Todos" },
-          { id: "pending", label: "Pendientes", disabled: !records },
+          { id: "unvisited", label: "Sin visitar", disabled: !records },
           { id: "visited", label: "Visitados", disabled: !records },
         ]}
         value={records ? filters.status : "all"}
@@ -68,6 +68,7 @@ export function PlanetsScreen() {
                   alias={place.alias}
                   landing={place.landing}
                   visited={records && isVisited(records, place.id)}
+                  done={records !== null && isDone(records, place.id)}
                   hasNote={registry.hasNote(place.id)}
                   disabled={!registry.canSave}
                   onToggle={() => toggleVisited(place.id)}
