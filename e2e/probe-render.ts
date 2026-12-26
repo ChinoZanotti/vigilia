@@ -53,7 +53,8 @@ const expectedHeaders = {
   "content-security-policy": csp,
   // La vista previa local solo trae la CSP; el resto lo pone Render.
   ...(!local && {
-    "strict-transport-security": "max-age=31536000",
+    // Render reemplaza la nuestra por una más larga.
+    "strict-transport-security": "max-age=315360000; includeSubdomains; preload",
     "x-content-type-options": "nosniff",
     "referrer-policy": "same-origin",
     "permissions-policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
