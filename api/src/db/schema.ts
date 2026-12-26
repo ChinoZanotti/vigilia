@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -21,4 +21,35 @@ export const sessions = pgTable(
     expiresAt: instant("expires_at").notNull(),
   },
   (table) => [index("sessions_user_id_idx").on(table.userId)],
+);
+
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("campaigns_user_id_idx").on(table.userId)],
+);
+
+/** Un lugar sin fila equivale a no visitado y sin nota. */
+export const placeRecords = pgTable(
+  "place_records",
+  {
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    /** Id del catálogo, que es estático y no está en la base. */
+    placeId: text("place_id").notNull(),
+    visited: boolean().notNull().default(false),
+    notes: text().notNull().default(""),
+    notesVersion: integer("notes_version").notNull().default(0),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.campaignId, table.placeId] })],
 );

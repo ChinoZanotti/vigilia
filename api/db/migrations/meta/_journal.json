@@ -8,6 +8,13 @@
       "when": 1798289020473,
       "tag": "0000_usuarios_y_sesiones",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798291944424,
+      "tag": "0001_campanas_y_registros",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la mesa, desde el celular, con una mano. Interfaz en español con voseo.
 
-**Estado:** catálogo, login con Google y sesiones listos en el código; faltan la API de campañas y las pantallas. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
+**Estado:** catálogo, login con Google, sesiones y API de campañas listos; faltan las pantallas. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
 
 **Tareas:** `tareas.md` (local, fuera de git) tiene las fases y sus controles. Leelo al empezar y marcá lo que quede terminado y comprobado. No pases de fase con un control pendiente.
 
@@ -72,7 +72,7 @@ npm test            unitarias e integración
 npm run test:e2e    compila el front y lo prueba en el Chrome instalado
 npm run tokens      regenera tokens.css desde web/design/tokens.json
 ```
-`npm run db:generate` crea una migración desde `api/src/db/schema.ts`. `npm run db:migrate` la aplica en Neon: lo corre solo el usuario.
+`npm run db:generate -- --name <nombre>` crea una migración desde `api/src/db/schema.ts`. `npm run db:migrate` la aplica en Neon: lo corre solo el usuario.
 
 - La API corre TypeScript directo en Node 24, sin compilar: solo sintaxis que se pueda borrar (sin `enum` ni propiedades en el constructor) e imports con extensión `.ts`.
 - Las pruebas y `npm run dev` usan un Postgres propio en `.local/` con los programas de PostgreSQL 18 instalados (`PG_BIN` si no están en el PATH). Las pruebas se conectan con el rol limitado.

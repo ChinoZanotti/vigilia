@@ -15,7 +15,7 @@ paths:
 - Cierre ordenado ante SIGTERM, tiempos límite en peticiones y consultas, y `pool.on('error')` para que una conexión cortada por Neon no tire el proceso.
 - Logs JSON con `pino`, con `requestId` y campos sensibles censurados.
 
-## Modelo previsto
+## Modelo
 - `users`: id, google_sub (único), created_at
 - `sessions`: token_hash, user_id, created_at, last_used_at, expires_at
 - `campaigns`: id, user_id, name, created_at, updated_at
@@ -24,9 +24,9 @@ paths:
 Ids públicos en UUID. Claves foráneas con borrado en cascada. Fechas en `timestamptz`. Índices en las claves foráneas.
 Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no borra la nota.
 
-**Conflictos:** al guardar una nota se envía `notes_version`; si no coincide, 409 con la versión guardada. No se pisa texto en silencio. Marcar "visitado" no usa versión: gana el último.
+**Conflictos:** al guardar una nota se envía `notes_version`; si no coincide, 409 con la versión guardada. No se pisa texto en silencio. Marcar "visitado" no usa versión: gana el último. Reenviar el mismo texto no es un conflicto.
 
-**Topes:** 10 campañas y 500 kB de notas por usuario, comprobados en la misma transacción que escribe.
+**Topes:** 10 campañas y 500 kB de notas por usuario, comprobados en la misma transacción que escribe, con la fila del usuario tomada (`lockUser`). La última campaña no se borra. Reglas y formas compartidas con el front: `shared/src/api.ts`.
 
 ## Catálogo
 - Archivo estático `shared/src/catalog.ts`, transcripto de `reglamento/datos/mapas.json`. Cada lugar: id estable, nombre, sistema, página, número y si admite aterrizaje. Sin descripciones, costes ni efectos.

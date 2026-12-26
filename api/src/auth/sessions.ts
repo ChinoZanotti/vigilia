@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, lt, lte, or, sql } from "drizzle-orm";
+import { countCampaigns, insertCampaign } from "../campaigns/repository.ts";
 import type { Database } from "../db/client.ts";
 import { sessions, users } from "../db/schema.ts";
 
@@ -32,6 +33,8 @@ export function createSessions({ db, transaction }: Pick<Database, "db" | "trans
           .onConflictDoUpdate({ target: users.googleSub, set: { googleSub } })
           .returning({ id: users.id });
         if (!user) throw new Error("No se obtuvo el usuario");
+        // El upsert dejó tomada la fila del usuario: dos ingresos a la vez no duplican la campaña.
+        if (!(await countCampaigns(tx, user.id))) await insertCampaign(tx, user.id, "Campaña 1");
         await tx.insert(sessions).values({
           tokenHash: hash(token),
           userId: user.id,

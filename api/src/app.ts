@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response } from "express";
 import helmet from "helmet";
 import type { Logger } from "pino";
 import { registerGoogleLogin, type GoogleClient } from "./auth/google.ts";
 import { SESSION_DAYS, type Sessions } from "./auth/sessions.ts";
+import { campaignRoutes } from "./campaigns/routes.ts";
+import type { Campaigns } from "./campaigns/service.ts";
 import { COOKIE_OPTIONS, readCookie } from "./http/cookies.ts";
 import { errorHandler, requestId, sendError } from "./http/errors.ts";
 import { checkOrigin, clientKey, limit } from "./http/protection.ts";
@@ -11,16 +13,17 @@ import { checkOrigin, clientKey, limit } from "./http/protection.ts";
 const SESSION_COOKIE = "__Host-session";
 
 /**
- * Peticiones por minuto. "client" separa a quienes comparten el proxy de Render; "ip" es el tope
+ * Peticiones por minuto, salvo que diga otra cosa. "client" separa a quienes comparten el proxy de Render; "ip" es el tope
  * amplio de ese proxy. Primero va el fino, para que lo que rechaza no gaste el cupo compartido.
  */
-const LIMITS = { client: 300, ip: 3000, loginClient: 20, login: 600, user: 120 };
+const LIMITS = { client: 300, ip: 3000, loginClient: 20, login: 600, user: 120, recordsPerHour: 120 };
 
 export interface AppOptions {
   /** Origen público del front. Las URL salen de acá, nunca de Host ni X-Forwarded-Host. */
   origin: string;
   logger: Logger;
   sessions: Sessions;
+  campaigns: Campaigns;
   google: GoogleClient;
   limits?: Partial<typeof LIMITS>;
   /** Rutas con sesión que se suman en pruebas. */
@@ -28,7 +31,7 @@ export interface AppOptions {
 }
 
 export function createApp(options: AppOptions): Express {
-  const { origin, logger, sessions, google, register } = options;
+  const { origin, logger, sessions, campaigns, google, register } = options;
   const limits = { ...LIMITS, ...options.limits };
   const app = express();
   // Medido en Render entrando directo: con más saltos, la IP se podría falsificar.
@@ -45,12 +48,12 @@ export function createApp(options: AppOptions): Express {
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
-  app.use(limit("client", limits.client, logger, clientKey));
+  app.use(limit("client", limits.client, logger, { key: clientKey }));
   app.use(limit("ip", limits.ip, logger));
   app.use(checkOrigin(origin, logger));
   app.use(express.json({ limit: "32kb" }));
 
-  app.use("/api/auth/google", limit("login_client", limits.loginClient, logger, clientKey));
+  app.use("/api/auth/google", limit("login_client", limits.loginClient, logger, { key: clientKey }));
   app.use("/api/auth/google", limit("login", limits.login, logger));
   registerGoogleLogin(app, {
     ...google,
@@ -87,11 +90,15 @@ export function createApp(options: AppOptions): Express {
     res.locals.userId = userId;
     next();
   });
-  app.use(limit("user", limits.user, logger, (_req, res) => res.locals.userId as string));
+  const key = (_req: Request, res: Response) => res.locals.userId as string;
+  app.use(limit("user", limits.user, logger, { key }));
+  // Trae todas las notas: sin este tope, una sola cuenta podría agotar la cuota mensual de Render.
+  app.get("/api/campaigns/:id/records", limit("records", limits.recordsPerHour, logger, { key, window: "hour" }));
 
   app.get("/api/me", (_req, res) => {
     res.json({ id: res.locals.userId as string });
   });
+  app.use("/api/campaigns", campaignRoutes(campaigns));
   register?.(app);
 
   app.use((_req, res) => {
