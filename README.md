@@ -4,7 +4,7 @@ App web para acompañar partidas de ISS Vanguard: marcá los lugares que ya visi
 
 **App no oficial. No afiliada a Awaken Realms.** ISS Vanguard y sus contenidos pertenecen a sus titulares. Este repositorio no incluye el reglamento, arte ni textos del juego.
 
-**Estado:** en desarrollo. El catálogo con búsqueda, el login y la API de campañas ya funcionan; faltan las pantallas para marcar y anotar.
+**Estado:** en desarrollo. Ya se puede entrar con Google y consultar lugares, sistemas y avance; faltan las pantallas para marcar y anotar.
 
 ## Desarrollo
 

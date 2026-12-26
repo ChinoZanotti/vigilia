@@ -3,6 +3,11 @@
 *::after {
   box-sizing: border-box;
 }
+/* El encabezado y la barra inferior quedan fijos: lo que recibe el foco no puede quedar tapado. */
+html {
+  scroll-padding: calc(var(--size-target) + var(--space-6) + env(safe-area-inset-top)) 0
+    calc(var(--size-target) + var(--space-6) + env(safe-area-inset-bottom));
+}
 body {
   margin: 0;
   background: var(--bg);
@@ -48,8 +53,5 @@ ul {
   gap: var(--space-3);
   max-width: var(--size-content-max);
   margin: 0 auto;
-  padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
-}
-.page > h1 {
-  font: var(--text-title);
+  padding: var(--space-2) var(--space-4) calc(var(--size-target) + 2 * var(--space-6) + env(safe-area-inset-bottom));
 }

@@ -50,6 +50,7 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 
 ## Código
 - Componentes de función y TypeScript estricto, sin `any`.
+- Rutas con React Router (`web/src/app/App.tsx`). Los pedidos pasan por `web/src/api/client.ts`: decide qué es servidor dormido y nunca reintenta un 4xx.
 - Datos del servidor con TanStack Query; estado local con React. Sin store global hasta que haga falta.
 - Búsqueda y filtros en el cliente, sobre el catálogo local; ignoran mayúsculas, acentos, espacios, guiones y barras.
 - Toda pantalla resuelve carga, vacío, error y sesión vencida.
