@@ -22,6 +22,15 @@ services:
       # Temporal: se quita con api/src/probe.ts al cerrar la fase 3.
       - key: PROBE
         value: "true"
+      - key: PUBLIC_ORIGIN
+        value: https://vigilia-app-web.onrender.com
+      - key: COOKIE_KEY
+        generateValue: true
+      # Se cargan a mano en el panel de Render.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
 
   - type: web
     runtime: static
