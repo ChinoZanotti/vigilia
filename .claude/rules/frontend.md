@@ -12,9 +12,9 @@ paths:
 - Reutilizá sus componentes (`project/components/`), con los mismos nombres y props. Adaptalos a TypeScript; no uses el `bundle.js` tal cual.
 - **Si falta algo o no alcanza:** proponé el cambio al usuario, actualizá primero el sistema de diseño y después el código. Nunca al revés ni con excepciones locales.
 
-Componentes de la versión 1: Icon, Button, IconButton, GoogleButton, SearchBar, FilterChips, SegmentedControl, VisitedToggle, Badge, PlanetRow, SystemCard, ProgressBar, NotesField, TextField, CampaignSelector, SettingRow, TopBar, BottomNav, Sheet, ConflictDialog, Toast, Notice, EmptyState.
-Sin uso todavía: Switch, Stepper, CrewCard.
-Las muestras `Pantalla*` son la referencia visual de cada pantalla, en ambos temas.
+Componentes de la versión 1: Icon, Button, IconButton, GoogleButton, SearchBar, FilterChips, VisitedToggle, Badge, PlanetRow, SystemCard, ProgressBar, NotesField, TextField, CampaignSelector, SettingRow, TopBar, BottomNav, Sheet, ConflictDialog, Toast, Notice, EmptyState.
+Sin uso todavía: SegmentedControl, Switch, Stepper, CrewCard.
+Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 
 ## Pantallas
 - Acceso, Planetas, Sistemas, Lugar, Ajustes, Privacidad y No encontrado. Rutas, contenido y estados: `project/pantallas.md`.
@@ -36,7 +36,7 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla, en ambos tem
 - Ante un 409, se muestran las dos versiones de la nota y elige el usuario.
 
 ## Reglas visuales
-- Tema Noche por defecto; Amanecer como alternativa.
+- Un solo tema, Noche: oscuro con fondo azul. Sin modo claro, sin selector y sin seguir la preferencia del teléfono (`prefers-color-scheme`).
 - `primary`: acción principal. `visited`: solo visitado o avance. `accent`: aterrizaje y avisos.
 - Ningún estado depende solo del color.
 - Jost para la interfaz e IBM Plex Mono para códigos, alojadas en el propio sitio. Única excepción: el botón de Google lleva Google Sans Medium, porque lo pide su guía de marca. No copies el `@import` de Google Fonts del sistema.
