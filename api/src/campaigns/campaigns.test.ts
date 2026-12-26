@@ -1,5 +1,5 @@
 import { systems } from "@vigilia/shared";
-import { LIMITS, type Campaign, type PlaceRecord } from "@vigilia/shared/api";
+import { LIMITS, type Campaign, type PlaceRecord, type SavedRecord } from "@vigilia/shared/api";
 import pg from "pg";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
@@ -39,9 +39,9 @@ async function person(sub: string) {
   const first = async () => (await list())[0]?.id ?? "";
   const records = async (id: string) => (await call<{ records: PlaceRecord[] }>("get", `/${id}/records`)).body.records;
   const note = (id: string, notes: string, notesVersion: number, place = PLACE) =>
-    call<PlaceRecord>("put", `/${id}/places/${place}/notes`, { notes, notesVersion });
+    call<SavedRecord>("put", `/${id}/places/${place}/notes`, { notes, notesVersion });
   const visit = (id: string, visited: boolean, place = PLACE) =>
-    call<PlaceRecord>("put", `/${id}/places/${place}/visited`, { visited });
+    call<SavedRecord>("put", `/${id}/places/${place}/visited`, { visited });
   return { call, list, first, records, note, visit };
 }
 
@@ -56,9 +56,31 @@ describe("campañas", () => {
     const a = await person("a");
     const created = await a.call<Campaign>("post", "", { name: "  Con Ana  " });
     expect(created.status).toBe(201);
-    expect(created.body).toEqual({ id: expect.any(String), name: "Con Ana", createdAt: expect.stringMatching(/Z$/) });
+    expect(created.body).toEqual({ id: expect.any(String), name: "Con Ana", createdAt: expect.stringMatching(/Z$/), visited: 0 });
     expect((await a.call("patch", `/${created.body.id}`, { name: "Con Ana y Luis" })).status).toBe(200);
     expect((await a.list()).map((c) => c.name)).toEqual(["Campaña 1", "Con Ana y Luis"]);
+  });
+
+  it("cuenta los visitados de cada campaña por separado, también al renombrar", async () => {
+    const a = await person("a");
+    const id = await a.first();
+    await a.call("post", "", { name: "Dos" });
+    await a.visit(id, true);
+    await a.visit(id, true, OTHER_PLACE);
+    await a.note(id, "solo nota", 0, "s04-3");
+    expect((await a.list()).map((c) => c.visited)).toEqual([2, 0]);
+    await a.visit(id, false);
+    expect((await a.call<Campaign>("patch", `/${id}`, { name: "Uno" })).body).toMatchObject({ name: "Uno", visited: 1 });
+  });
+
+  it("deja el nombre en una línea y sin invisibles, para poder volver a escribirlo", async () => {
+    const a = await person("a");
+    const name = async (value: string) => (await a.call<Campaign>("post", "", { name: value })).body.name;
+    expect(await name("Con\n\tAna\u200b  y\u202e Luis")).toBe("Con Ana y Luis");
+    expect(await name("Tripulación 👨‍🚀")).toBe("Tripulación 👨‍🚀");
+    for (const blank of ["\u200b\u200d", "\u3164", "\u2800", "\ufe0f"]) {
+      expect((await a.call("post", "", { name: blank })).status).toBe(400);
+    }
   });
 
   it("no pasa de 10 por usuario, ni con pedidos simultáneos, y no afecta a otros", async () => {
@@ -91,9 +113,12 @@ describe("visitados y notas", () => {
     const a = await person("a");
     const id = await a.first();
     expect(await a.records(id)).toEqual([]);
-    expect((await a.visit(id, true)).body).toEqual({ placeId: PLACE, visited: true, notes: "", notesVersion: 0 });
-    expect((await a.note(id, "Señal débil", 0)).body).toEqual({ placeId: PLACE, visited: true, notes: "Señal débil", notesVersion: 1 });
-    expect((await a.visit(id, false)).body).toEqual({ placeId: PLACE, visited: false, notes: "Señal débil", notesVersion: 1 });
+    expect((await a.visit(id, true)).body).toEqual({ placeId: PLACE, visited: true, notesVersion: 0 });
+    // Sin el texto: devolverlo permitiría gastar la cuota de salida con pedidos mínimos.
+    expect((await a.note(id, "Señal débil", 0)).body).toEqual({ placeId: PLACE, visited: true, notesVersion: 1 });
+    expect((await a.note(id, "Señal débil", 0)).body).toEqual({ placeId: PLACE, visited: true, notesVersion: 1 });
+    expect((await a.visit(id, false)).body).toEqual({ placeId: PLACE, visited: false, notesVersion: 1 });
+    expect(await a.records(id)).toEqual([{ placeId: PLACE, visited: false, notes: "Señal débil", notesVersion: 1 }]);
     await a.visit(id, true, OTHER_PLACE);
     expect((await a.records(id)).map((r) => r.placeId)).toEqual([PLACE, OTHER_PLACE]);
   });
@@ -142,7 +167,8 @@ describe("visitados y notas", () => {
     const a = await person("a");
     const id = await a.first();
     const dirty = "a\0b\u0007\n\t🚀\ud83d";
-    expect((await a.note(id, dirty, 0)).body.notes).toBe("ab\n\t🚀\ufffd");
+    expect((await a.note(id, dirty, 0)).status).toBe(200);
+    expect((await a.records(id))[0]?.notes).toBe("ab\n\t🚀\ufffd");
     expect(await a.note(id, dirty, 0)).toMatchObject({ status: 200, body: { notesVersion: 1 } });
   });
 
@@ -157,6 +183,32 @@ describe("visitados y notas", () => {
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.message).toContain("más tarde");
     expect((await get(b, idB)).status).toBe(200);
+  });
+
+  it("limita por hora lo que se guarda, por usuario, sin frenar la lectura", async () => {
+    const limited = testApp({ sessions, campaigns: createCampaigns(database), limits: { writesPerHour: 2 } }).app;
+    const [a, b] = [await sessions.open("a", null), await sessions.open("b", null)];
+    const [idA, idB] = [await (await person("a")).first(), await (await person("b")).first()];
+    const put = async (token: string, id: string, field: string, body: object) =>
+      (
+        await request(limited)
+          .put(`/api/campaigns/${id}/places/${PLACE}/${field}`)
+          .set("Cookie", `__Host-session=${token}`)
+          .set("Origin", ORIGIN)
+          .send(body)
+      ).status;
+    expect(await put(a, idA, "visited", { visited: true })).toBe(200);
+    expect(await put(a, idA, "notes", { notes: "x", notesVersion: 0 })).toBe(200);
+    expect(await put(a, idA, "visited", { visited: false })).toBe(429);
+    const rename = await request(limited)
+      .patch(`/api/campaigns/${idA}`)
+      .set("Cookie", `__Host-session=${a}`)
+      .set("Origin", ORIGIN)
+      .send({ name: "Otra" });
+    expect(rename.status).toBe(429);
+    expect(await put(b, idB, "visited", { visited: true })).toBe(200);
+    const read = await request(limited).get(`/api/campaigns/${idA}/records`).set("Cookie", `__Host-session=${a}`);
+    expect(read.status).toBe(200);
   });
 
   it("no pasa de 500 kB por usuario sumando campañas, y siempre deja achicar", async () => {

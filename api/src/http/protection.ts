@@ -2,7 +2,7 @@ import { isIP } from "node:net";
 import type { Request, RequestHandler, Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { Logger } from "pino";
-import { requestId, sendError } from "./errors.ts";
+import { backToLogin, isLogin, requestId, sendError } from "./errors.ts";
 
 /** Contra CSRF: lo que modifica datos tiene que venir de nuestro propio front y en JSON. */
 export const checkOrigin =
@@ -39,10 +39,12 @@ interface LimitOptions {
   key?: (req: Request, res: Response) => string;
   /** Por defecto, un minuto. */
   window?: "minute" | "hour";
+  /** Pedidos que no cuentan. */
+  skip?: (req: Request) => boolean;
 }
 
 /** En memoria: alcanza mientras haya una sola instancia. */
-export function limit(name: string, max: number, logger: Logger, { key, window = "minute" }: LimitOptions = {}) {
+export function limit(name: string, max: number, logger: Logger, { key, window = "minute", skip }: LimitOptions = {}) {
   const wait = window === "hour" ? "Probá de nuevo más tarde." : "Esperá un minuto y probá de nuevo.";
   return rateLimit({
     windowMs: window === "hour" ? 3_600_000 : 60_000,
@@ -50,8 +52,13 @@ export function limit(name: string, max: number, logger: Logger, { key, window =
     standardHeaders: "draft-8",
     legacyHeaders: false,
     ...(key && { keyGenerator: key }),
-    handler: (_req, res) => {
+    ...(skip && { skip }),
+    handler: (req, res) => {
       logger.warn({ event: "rate_limited", limit: name, requestId: requestId(res) });
+      if (isLogin(req)) {
+        backToLogin(res, "espera");
+        return;
+      }
       sendError(res, 429, "rate_limited", `Hiciste muchos pedidos seguidos. ${wait}`);
     },
   });

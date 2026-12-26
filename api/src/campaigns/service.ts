@@ -1,5 +1,5 @@
 import { systems } from "@vigilia/shared";
-import { LIMITS, type Campaign, type NotesInput, type PlaceRecord } from "@vigilia/shared/api";
+import { LIMITS, type Campaign, type NotesInput, type PlaceRecord, type SavedRecord } from "@vigilia/shared/api";
 import type { Database } from "../db/client.ts";
 import { AppError, notFound } from "../http/errors.ts";
 import * as repository from "./repository.ts";
@@ -45,7 +45,7 @@ export function createCampaigns({ db, transaction }: Pick<Database, "db" | "tran
     },
 
     /** Gana el último cambio. No toca la nota. */
-    async setVisited(userId: string, campaignId: string, placeId: string, visited: boolean): Promise<PlaceRecord> {
+    async setVisited(userId: string, campaignId: string, placeId: string, visited: boolean): Promise<SavedRecord> {
       if (!placeIds.has(placeId)) throw notFound();
       return transaction(async (tx) => {
         if (!(await repository.holdCampaign(tx, userId, campaignId))) throw notFound();
@@ -54,7 +54,7 @@ export function createCampaigns({ db, transaction }: Pick<Database, "db" | "tran
     },
 
     /** Solo guarda si la nota no cambió desde la versión indicada. */
-    async setNotes(userId: string, campaignId: string, placeId: string, input: NotesInput): Promise<PlaceRecord> {
+    async setNotes(userId: string, campaignId: string, placeId: string, input: NotesInput): Promise<SavedRecord> {
       if (!placeIds.has(placeId)) throw notFound();
       return transaction(async (tx) => {
         await repository.lockUser(tx, userId);
@@ -66,7 +66,9 @@ export function createCampaigns({ db, transaction }: Pick<Database, "db" | "tran
           notesVersion: 0,
         };
         // Mismo texto: es un reintento de algo ya guardado, no un conflicto.
-        if (current.notes === input.notes) return current;
+        if (current.notes === input.notes) {
+          return { placeId, visited: current.visited, notesVersion: current.notesVersion };
+        }
         if (current.notesVersion !== input.notesVersion) {
           throw new AppError(409, "notes_conflict", "Esta nota cambió en otro dispositivo.", { current });
         }

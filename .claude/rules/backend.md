@@ -10,6 +10,8 @@ paths:
 - Rutas públicas: solo salud, inicio y vuelta del login, y cierre de sesión. Se registran antes del control de sesión en `api/src/app.ts`; todo lo demás va después.
 - Capas: ruta (valida y responde), servicio (reglas) y repositorio (SQL). Sin lógica en las rutas.
 - REST en `/api`, JSON. Errores con forma única: `{ "error": { "code", "message", "requestId" } }`.
+- Excepción: al login se llega navegando, así que sus errores no van en JSON. Vuelve con 302 a `/acceso?error=` y un valor de la lista `LoginError` (`cancelado`, `fallo`, `espera`); nunca refleja texto de la URL.
+- Los guardados responden sin el texto de la nota (`SavedRecord`); solo el 409 la devuelve. Así un pedido mínimo no gasta la cuota de salida.
 - Códigos: 400 entrada inválida, 401 sin sesión, 404 inexistente o ajeno, 409 conflicto, 429 límite.
 - `GET /api/health` no consulta la base.
 - Cierre ordenado ante SIGTERM, tiempos límite en peticiones y consultas, y `pool.on('error')` para que una conexión cortada por Neon no tire el proceso.
@@ -40,7 +42,7 @@ Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no bo
 - La credencial de migraciones no se carga en Render.
 - Desarrollo y pruebas en Postgres local o en un proyecto Neon separado, con datos ficticios. Nunca una rama con datos de producción.
 
-- Para transacciones usá `transaction` de `api/src/db/client.ts`, nunca `db.transaction`: la de Drizzle pierde conexiones si la base se corta.
+- Para transacciones usá `transaction` de `api/src/db/client.ts`, nunca `db.transaction`: la de Drizzle pierde conexiones si la base se corta. Un `AppError` revierte y conserva la conexión; cualquier otra falla la descarta.
 - El rol corta consultas a los 8 s y transacciones ociosas a los 15 s. `query_timeout` de `pg` no cancela nada en el servidor.
 
 ## Migraciones

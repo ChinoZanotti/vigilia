@@ -16,7 +16,7 @@ const SESSION_COOKIE = "__Host-session";
  * Peticiones por minuto, salvo que diga otra cosa. "client" separa a quienes comparten el proxy de Render; "ip" es el tope
  * amplio de ese proxy. Primero va el fino, para que lo que rechaza no gaste el cupo compartido.
  */
-const LIMITS = { client: 300, ip: 3000, loginClient: 20, login: 600, user: 120, recordsPerHour: 120 };
+const LIMITS = { client: 300, ip: 3000, loginClient: 20, login: 600, user: 120, recordsPerHour: 60, writesPerHour: 600 };
 
 export interface AppOptions {
   /** Origen público del front. Las URL salen de acá, nunca de Host ni X-Forwarded-Host. */
@@ -92,8 +92,10 @@ export function createApp(options: AppOptions): Express {
   });
   const key = (_req: Request, res: Response) => res.locals.userId as string;
   app.use(limit("user", limits.user, logger, { key }));
-  // Trae todas las notas: sin este tope, una sola cuenta podría agotar la cuota mensual de Render.
+  // Traen o leen notas: por hora, para que una cuenta no gaste en un rato la cuota mensual de Render y Neon.
+  // Lo demora, no lo impide: para eso hace falta el tope global.
   app.get("/api/campaigns/:id/records", limit("records", limits.recordsPerHour, logger, { key, window: "hour" }));
+  app.use(limit("writes", limits.writesPerHour, logger, { key, window: "hour", skip: (req) => ["GET", "HEAD"].includes(req.method) }));
 
   app.get("/api/me", (_req, res) => {
     res.json({ id: res.locals.userId as string });

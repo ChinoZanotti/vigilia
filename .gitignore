@@ -12,6 +12,12 @@
 *.pem
 *.key
 *.dump
+*.dump.*
+/*.sql
+*.sql.gz
+*.backup
+*.gpg
+*.age
 
 # Configuración personal de Claude Code
 .claude/settings.local.json

@@ -2,6 +2,7 @@ import pg from "pg";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { connect } from "../db/client.ts";
+import { notFound } from "../http/errors.ts";
 import { createLogger } from "../log.ts";
 import { createSessions } from "./sessions.ts";
 
@@ -119,6 +120,27 @@ describe("cortes de la base", () => {
     });
     await expect(failed).rejects.toThrow("falla");
     expect(await count("users")).toBe(0);
+  });
+
+  it("ante un rechazo previsto revierte y conserva la conexión; ante una falla la descarta", async () => {
+    // Una sola conexión en uso: el pool entrega siempre la misma mientras siga viva.
+    const single = connect(inject("apiUrl"), createLogger({ write: () => undefined }));
+    const pid = () => single.transaction(async (tx) => (await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)).rows[0]?.pid);
+    const failWith = (error: Error) =>
+      single.transaction(async (tx) => {
+        await tx.execute(sql`INSERT INTO users (google_sub) VALUES ('sub-rechazado')`);
+        throw error;
+      });
+    try {
+      const before = await pid();
+      await expect(failWith(notFound())).rejects.toMatchObject({ status: 404 });
+      expect(await pid()).toBe(before);
+      await expect(failWith(new Error("falla"))).rejects.toThrow("falla");
+      expect(await pid()).not.toBe(before);
+      expect(await count("users")).toBe(0);
+    } finally {
+      await single.close();
+    }
   });
 
   it("la base corta sola las consultas colgadas de la API", async () => {
