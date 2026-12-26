@@ -13,7 +13,8 @@ export default defineConfig({
     channel: "chrome",
     viewport: { width: 390, height: 844 },
     hasTouch: true,
-    trace: "retain-on-failure",
+    // En CI no: los informes son públicos y las trazas guardan cookies.
+    trace: ci ? "off" : "retain-on-failure",
   },
   webServer: [
     { command: "npm start -w api", env: { PORT: "3100" }, url: "http://localhost:3100/api/health" },

@@ -19,8 +19,7 @@ services:
     envVars:
       - key: HOST
         value: 0.0.0.0
-      # Temporal: se quita con api/src/probe.ts al cerrar la fase 3.
-      - key: PROBE
+      - key: SKIP_INSTALL_DEPS
         value: "true"
       - key: PUBLIC_ORIGIN
         value: https://vigilia-app-web.onrender.com
@@ -37,6 +36,10 @@ services:
     name: vigilia-app-web
     buildCommand: npm ci --include=dev && npm run build
     staticPublishPath: web/dist
+    envVars:
+      # Render instalaría por su cuenta antes de nuestro npm ci.
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
     autoDeployTrigger: checksPass
     buildFilter:
       paths: [web/**, shared/**, package.json, package-lock.json, .npmrc, .nvmrc]

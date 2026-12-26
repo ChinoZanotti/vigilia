@@ -19,7 +19,6 @@
     "lint": "eslint . --max-warnings 0",
     "test": "node scripts/test.ts",
     "test:e2e": "playwright test",
-    "probe": "node e2e/probe-render.ts",
     "tokens": "node web/scripts/tokens.ts"
   },
   "devDependencies": {

@@ -57,9 +57,9 @@ reglamento/  reglas y mapas del juego, solo consulta local
 ```
 
 **El navegador habla solo con el dominio del front.** Render reescribe `/api/*` hacia la API. Es necesario porque `onrender.com` está en la Public Suffix List: dos subdominios suyos son sitios distintos y la cookie de sesión sería de terceros. No llames a la API por su URL directa ni agregues CORS para resolverlo.
-Esto se prueba en Render **antes** de construir encima. Plan B si falla: que Express sirva también el front.
+Comprobado en Render el 26/12/2026: métodos, cuerpo, `Origin`, cookies, redirecciones y login con Google llegan intactos.
 
-El plan gratuito de Render duerme la API por inactividad. La primera carga puede tardar cerca de un minuto: el catálogo se ve igual y la interfaz lo explica. No agregues pings para mantenerla despierta.
+El plan gratuito de Render duerme la API por inactividad. La primera carga tarda unos 13 segundos (medido) y puede llegar al minuto: el catálogo se ve igual y la interfaz lo explica. No agregues pings para mantenerla despierta.
 
 ## Comandos
 ```
@@ -69,7 +69,6 @@ npm run typecheck
 npm run lint
 npm test            unitarias e integración
 npm run test:e2e    compila el front y lo prueba en el Chrome instalado
-npm run probe -- <front> <api>   prueba la reescritura de Render (temporal, fase 3)
 npm run tokens      regenera tokens.css desde web/design/tokens.json
 ```
 Previsto: `npm run db:migrate` (fase 6).
