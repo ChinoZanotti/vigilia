@@ -52,6 +52,7 @@ web/      front
 api/      servidor, esquema de base y migraciones
 shared/   esquemas Zod, tipos y catálogo de lugares (estático, no va en la base)
 e2e/      pruebas de navegador
+render.yaml  servicios, reescrituras y cabeceras de Render
 reglamento/  reglas y mapas del juego, solo consulta local
 ```
 
@@ -68,6 +69,7 @@ npm run typecheck
 npm run lint
 npm test            unitarias e integración
 npm run test:e2e    compila el front y lo prueba en el Chrome instalado
+npm run probe -- <front> <api>   prueba la reescritura de Render (temporal, fase 3)
 npm run tokens      regenera tokens.css desde web/design/tokens.json
 ```
 Previsto: `npm run db:migrate` (fase 6).

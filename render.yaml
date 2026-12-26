@@ -1,0 +1,57 @@
+# Configuración de Render (planes gratuitos). El navegador solo habla con el front.
+# No borres ni renombres la API sin quitar antes la reescritura: si otro toma su
+# nombre, el front le mandaría los datos de los usuarios.
+previews:
+  generation: "off"
+
+services:
+  - type: web
+    runtime: node
+    name: vigilia-app-api
+    plan: free
+    region: virginia
+    buildCommand: npm ci --omit=dev
+    startCommand: node api/src/server.ts
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths: [api/**, shared/**, package.json, package-lock.json, .npmrc, .nvmrc]
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      # Temporal: se quita con api/src/probe.ts al cerrar la fase 3.
+      - key: PROBE
+        value: "true"
+
+  - type: web
+    runtime: static
+    name: vigilia
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: web/dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths: [web/**, shared/**, package.json, package-lock.json, .npmrc, .nvmrc]
+    # Gana la primera regla que coincide: /api tiene que ir antes que el resto.
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://vigilia-app-api.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: same-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), geolocation=(), microphone=(), payment=(), usb=()

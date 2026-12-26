@@ -6,6 +6,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    ignore:
+      # TypeScript 7: hasta que typescript-eslint lo admita. Los tipos siguen a Node 24.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
     groups:
       menores:
         update-types: [minor, patch]
