@@ -21,10 +21,11 @@ paths:
 - `users`: id, google_sub (único), created_at
 - `sessions`: token_hash, user_id, created_at, last_used_at, expires_at
 - `campaigns`: id, user_id, name, created_at, updated_at
-- `place_records`: campaign_id, place_id, visited, notes, notes_version, updated_at. Clave primaria (campaign_id, place_id)
+- `place_records`: campaign_id, place_id, visited, done, notes, notes_version, updated_at. Clave primaria (campaign_id, place_id)
 
 Ids públicos en UUID. Claves foráneas con borrado en cascada. Fechas en `timestamptz`. Índices en las claves foráneas.
 Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no borra la nota.
+`done` es «nada pendiente»: lo marca solo el jugador y exige `visited`. Va por la misma ruta (`PUT .../visited`, con `done` opcional) en una sola escritura; desmarcar visitado lo quita. No hay `CHECK` en la base, porque la API anterior desmarca sin tocar `done`: se corrige al escribir y al leer. Límite: si se vuelve a esa API, desmarcar y marcar otra vez revive `done`.
 
 **Conflictos:** al guardar una nota se envía `notes_version`; si no coincide, 409 con la versión guardada. No se pisa texto en silencio. Marcar "visitado" no usa versión: gana el último. Reenviar el mismo texto no es un conflicto.
 
@@ -47,5 +48,6 @@ Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no bo
 
 ## Migraciones
 - Versionadas, revisadas a mano y nunca editadas después de aplicarse.
+- Se aplican antes de unir el PR: Render publica la API sola, y Drizzle nombra todas las columnas en cada insert, así que con la base sin migrar fallarían todo guardado y la lectura de los registros.
 - Compatibles con la versión desplegada: primero agregar, después migrar datos y al final quitar.
 - Las de producción las ejecuta el usuario, con un `pg_dump` cifrado, guardado fuera del repositorio y con la restauración ya probada.

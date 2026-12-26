@@ -2,6 +2,7 @@
 // La conexión se pide sin mostrarla y no se guarda: tampoco queda en el historial de la terminal.
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
+import { errorCode } from "../api/src/http/errors.ts";
 import { runMigrations } from "./postgres.ts";
 
 let muted = false;
@@ -35,6 +36,10 @@ try {
   console.log("Migraciones al día.");
 } catch (error) {
   let message = error instanceof Error ? error.message : "Error desconocido";
+  // Drizzle deja el motivo real en la causa: acá solo se muestra su código, que no trae datos.
+  const code = errorCode(error);
+  if (code === "55P03") message = "La base estaba ocupada y no se cambió nada. Volvé a intentarlo en un minuto.";
+  else if (code) message += ` (código ${code})`;
   // De la más larga a la más corta, para no dejar restos.
   for (const secret of secrets.filter(Boolean).sort((a, b) => b.length - a.length)) message = message.replaceAll(secret, "…");
   console.error(message);

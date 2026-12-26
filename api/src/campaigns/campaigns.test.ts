@@ -1,5 +1,5 @@
 import { systems } from "@vigilia/shared";
-import { LIMITS, type Campaign, type PlaceRecord, type SavedRecord } from "@vigilia/shared/api";
+import { LIMITS, type Campaign, type PlaceRecord, type SavedRecord, type VisitedInput } from "@vigilia/shared/api";
 import pg from "pg";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
@@ -42,7 +42,8 @@ async function person(sub: string) {
     call<SavedRecord>("put", `/${id}/places/${place}/notes`, { notes, notesVersion });
   const visit = (id: string, visited: boolean, place = PLACE) =>
     call<SavedRecord>("put", `/${id}/places/${place}/visited`, { visited });
-  return { call, list, first, records, note, visit };
+  const mark = (id: string, input: VisitedInput) => call<SavedRecord>("put", `/${id}/places/${PLACE}/visited`, input);
+  return { call, list, first, records, note, visit, mark };
 }
 
 describe("campañas", () => {
@@ -113,12 +114,12 @@ describe("visitados y notas", () => {
     const a = await person("a");
     const id = await a.first();
     expect(await a.records(id)).toEqual([]);
-    expect((await a.visit(id, true)).body).toEqual({ placeId: PLACE, visited: true, notesVersion: 0 });
+    expect((await a.visit(id, true)).body).toEqual({ placeId: PLACE, visited: true, done: false, notesVersion: 0 });
     // Sin el texto: devolverlo permitiría gastar la cuota de salida con pedidos mínimos.
-    expect((await a.note(id, "Señal débil", 0)).body).toEqual({ placeId: PLACE, visited: true, notesVersion: 1 });
-    expect((await a.note(id, "Señal débil", 0)).body).toEqual({ placeId: PLACE, visited: true, notesVersion: 1 });
-    expect((await a.visit(id, false)).body).toEqual({ placeId: PLACE, visited: false, notesVersion: 1 });
-    expect(await a.records(id)).toEqual([{ placeId: PLACE, visited: false, notes: "Señal débil", notesVersion: 1 }]);
+    expect((await a.note(id, "Señal débil", 0)).body).toEqual({ placeId: PLACE, visited: true, done: false, notesVersion: 1 });
+    expect((await a.note(id, "Señal débil", 0)).body).toEqual({ placeId: PLACE, visited: true, done: false, notesVersion: 1 });
+    expect((await a.visit(id, false)).body).toEqual({ placeId: PLACE, visited: false, done: false, notesVersion: 1 });
+    expect(await a.records(id)).toEqual([{ placeId: PLACE, visited: false, done: false, notes: "Señal débil", notesVersion: 1 }]);
     await a.visit(id, true, OTHER_PLACE);
     expect((await a.records(id)).map((r) => r.placeId)).toEqual([PLACE, OTHER_PLACE]);
   });
@@ -313,6 +314,10 @@ it.each([
   ["patch", "/ID", { name: 1 }],
   ["put", `/ID/places/${PLACE}/visited`, { visited: "true" }],
   ["put", `/ID/places/${PLACE}/visited`, { visited: true, notes: "x" }],
+  ["put", `/ID/places/${PLACE}/visited`, { done: true }],
+  ["put", `/ID/places/${PLACE}/visited`, { visited: true, done: "true" }],
+  ["put", `/ID/places/${PLACE}/visited`, { visited: true, done: null }],
+  ["put", `/ID/places/${PLACE}/visited`, { visited: false, done: true }],
   ["put", `/ID/places/${PLACE}/notes`, { notes: "x" }],
   ["put", `/ID/places/${PLACE}/notes`, { notes: "x", notesVersion: -1 }],
   ["put", `/ID/places/${PLACE}/notes`, { notes: "x", notesVersion: 2 ** 31 }],
@@ -321,4 +326,64 @@ it.each([
   const reply = await a.call(method, path.replace("ID", await a.first()), body);
   expect(reply.status).toBe(400);
   expect(logs.join()).not.toContain("unexpected_error");
+});
+
+describe("nada pendiente", () => {
+  it("se marca, se conserva al repetir visitado y se puede reabrir", async () => {
+    const a = await person("a");
+    const id = await a.first();
+    // Vale también sobre un lugar que no estaba visitado.
+    expect((await a.mark(id, { visited: true, done: true })).body).toEqual({ placeId: PLACE, visited: true, done: true, notesVersion: 0 });
+    expect((await a.mark(id, { visited: true, done: true })).body.done).toBe(true);
+    // Lo que manda el front anterior.
+    expect((await a.mark(id, { visited: true })).body.done).toBe(true);
+    expect((await a.list())[0]?.visited).toBe(1);
+    expect((await a.mark(id, { visited: true, done: false })).body).toMatchObject({ visited: true, done: false });
+  });
+
+  it("desmarcar visitado lo quita, no vuelve solo y la nota sigue", async () => {
+    const a = await person("a");
+    const id = await a.first();
+    await a.note(id, "Hola", 0);
+    await a.mark(id, { visited: true, done: true });
+    expect((await a.mark(id, { visited: false })).body).toMatchObject({ visited: false, done: false });
+    expect((await a.mark(id, { visited: true })).body).toMatchObject({ visited: true, done: false });
+    expect(await a.records(id)).toEqual([{ placeId: PLACE, visited: true, done: false, notes: "Hola", notesVersion: 1 }]);
+  });
+
+  it("guardar una nota no lo toca, y el conflicto lo informa", async () => {
+    const a = await person("a");
+    const id = await a.first();
+    await a.mark(id, { visited: true, done: true });
+    expect((await a.note(id, "Hola", 0)).body.done).toBe(true);
+    expect((await a.note(id, "Otra", 0)).body.current).toMatchObject({ notes: "Hola", done: true });
+  });
+
+  it("si una API anterior desmarcó visitado, no se informa ni revive", async () => {
+    const a = await person("a");
+    const id = await a.first();
+    await admin.query("INSERT INTO place_records (campaign_id, place_id, visited, done) VALUES ($1, $2, false, true)", [id, PLACE]);
+    expect((await a.records(id))[0]).toMatchObject({ visited: false, done: false });
+    expect((await a.mark(id, { visited: true })).body).toMatchObject({ visited: true, done: false });
+  });
+
+  it("con pedidos simultáneos nunca queda sin visitado ni se pierde la nota", async () => {
+    const a = await person("a");
+    const id = await a.first();
+    for (let i = 0; i < 10; i++) {
+      await Promise.all([a.mark(id, { visited: true, done: true }), a.mark(id, { visited: false }), a.note(id, `Nota ${i}`, i)]);
+      const { rows } = await admin.query<{ ok: boolean; notes: string }>("SELECT (visited OR NOT done) AS ok, notes FROM place_records");
+      expect(rows).toEqual([{ ok: true, notes: `Nota ${i}` }]);
+    }
+  });
+
+  it("otra persona no puede marcarlo, reabrirlo ni desmarcarlo", async () => {
+    const [a, b] = [await person("a"), await person("b")];
+    const id = await a.first();
+    await a.mark(id, { visited: true, done: true });
+    for (const input of [{ visited: true, done: true }, { visited: true, done: false }, { visited: false }]) {
+      expect((await b.mark(id, input)).status).toBe(404);
+    }
+    expect((await a.records(id))[0]).toMatchObject({ visited: true, done: true });
+  });
 });

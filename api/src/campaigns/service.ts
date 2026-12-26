@@ -1,5 +1,5 @@
 import { systems } from "@vigilia/shared";
-import { LIMITS, type Campaign, type NotesInput, type PlaceRecord, type SavedRecord } from "@vigilia/shared/api";
+import { LIMITS, type Campaign, type NotesInput, type PlaceRecord, type SavedRecord, type VisitedInput } from "@vigilia/shared/api";
 import type { Database } from "../db/client.ts";
 import { AppError, notFound } from "../http/errors.ts";
 import * as repository from "./repository.ts";
@@ -44,12 +44,12 @@ export function createCampaigns({ db, transaction }: Pick<Database, "db" | "tran
       return records;
     },
 
-    /** Gana el último cambio. No toca la nota. */
-    async setVisited(userId: string, campaignId: string, placeId: string, visited: boolean): Promise<SavedRecord> {
+    /** Gana el último cambio. No toca la nota. Desmarcar visitado quita también «nada pendiente». */
+    async setVisited(userId: string, campaignId: string, placeId: string, input: VisitedInput): Promise<SavedRecord> {
       if (!placeIds.has(placeId)) throw notFound();
       return transaction(async (tx) => {
         if (!(await repository.holdCampaign(tx, userId, campaignId))) throw notFound();
-        return repository.saveRecord(tx, campaignId, placeId, { visited });
+        return repository.saveRecord(tx, campaignId, placeId, input);
       });
     },
 
@@ -62,12 +62,13 @@ export function createCampaigns({ db, transaction }: Pick<Database, "db" | "tran
         const current = (await repository.findRecord(tx, userId, campaignId, placeId)) ?? {
           placeId,
           visited: false,
+          done: false,
           notes: "",
           notesVersion: 0,
         };
         // Mismo texto: es un reintento de algo ya guardado, no un conflicto.
         if (current.notes === input.notes) {
-          return { placeId, visited: current.visited, notesVersion: current.notesVersion };
+          return { placeId, visited: current.visited, done: current.done ?? false, notesVersion: current.notesVersion };
         }
         if (current.notesVersion !== input.notesVersion) {
           throw new AppError(409, "notes_conflict", "Esta nota cambió en otro dispositivo.", { current });
