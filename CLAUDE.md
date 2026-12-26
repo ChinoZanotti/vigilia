@@ -2,7 +2,7 @@
 
 App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la mesa, desde el celular, con una mano. Interfaz en español con voseo.
 
-**Estado:** sin código todavía. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
+**Estado:** base del código y catálogo listos; sin cuentas ni base de datos todavía. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
 
 **Tareas:** `tareas.md` (local, fuera de git) tiene las fases y sus controles. Leelo al empezar y marcá lo que quede terminado y comprobado. No pases de fase con un control pendiente.
 
@@ -51,6 +51,7 @@ No las cambies sin consultarlo.
 web/      front
 api/      servidor, esquema de base y migraciones
 shared/   esquemas Zod, tipos y catálogo de lugares (estático, no va en la base)
+e2e/      pruebas de navegador
 reglamento/  reglas y mapas del juego, solo consulta local
 ```
 
@@ -60,15 +61,20 @@ Esto se prueba en Render **antes** de construir encima. Plan B si falla: que Exp
 El plan gratuito de Render duerme la API por inactividad. La primera carga puede tardar cerca de un minuto: el catálogo se ve igual y la interfaz lo explica. No agregues pings para mantenerla despierta.
 
 ## Comandos
-Previstos; actualizá esta sección al crear el proyecto.
 ```
-npm run dev         front y API
+npm ci              instala exactamente el package-lock
+npm run dev         front (5173) y API (3000)
 npm run typecheck
 npm run lint
 npm test            unitarias e integración
-npm run test:e2e
-npm run db:migrate
+npm run test:e2e    compila el front y lo prueba en el Chrome instalado
+npm run tokens      regenera tokens.css desde web/design/tokens.json
 ```
+Previsto: `npm run db:migrate` (fase 6).
+
+- La API corre TypeScript directo en Node 24, sin compilar: solo sintaxis que se pueda borrar (sin `enum` ni propiedades en el constructor) e imports con extensión `.ts`.
+- TypeScript queda en 6.0 hasta que `typescript-eslint` admita la 7.
+- `.npmrc` impide instalar versiones de menos de 14 días y que los paquetes ejecuten scripts al instalarse.
 
 ## Forma de trabajo
 - Para cambios de varios archivos, proponé un plan antes de escribir código.
@@ -90,7 +96,7 @@ Usalos al terminar una función, antes de darla por cerrada:
 
 ## Referencias
 - **Sistema de diseño (obligatorio):** https://claude.ai/artifact/VVAGDM8z1cBSefrMXj7Vne. Cómo usarlo: `.claude/rules/frontend.md`.
-- **Reglas y mapas del juego:** empezá por `reglamento/README.md`. Citá la página y no completes reglas de memoria. Faltan el Registro de la nave, las cartas de Tripulante y las cartas de referencia de Peligro y Espacio hostil.
+- **Reglas y mapas del juego:** empezá por `reglamento/README.md`. Citá la página y no completes reglas de memoria. Faltan el Registro de la nave, las cartas de Tripulante y la carta de referencia de Espacio hostil.
 - **Seguridad:** `.claude/rules/seguridad.md`. **API y base:** `.claude/rules/backend.md`.
 
 ## Derechos

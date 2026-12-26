@@ -8,7 +8,7 @@ paths:
 ## Sistema de diseño Vigilia
 - Artefacto: https://claude.ai/artifact/VVAGDM8z1cBSefrMXj7Vne. Se lee con las herramientas de artefactos: `list_files` y luego `read_file` con el slug `e6ae6a87-7491-4c37-aa40-0a1f0ad4b017`. Empezá por `project/README.md`, `project/pantallas.md` y `project/tokens.json`.
 - Es la fuente de verdad. Leelo antes de crear una pantalla o un componente; no trabajes de memoria.
-- Los valores van en variables CSS generadas desde `tokens.json`. Prohibidos los colores, tamaños, radios y espacios escritos a mano.
+- Los valores van en variables CSS generadas desde `tokens.json`: copialo a `web/design/tokens.json` y corré `npm run tokens`. La tipografía se usa como `font: var(--text-label)`. Prohibidos los colores, tamaños, radios y espacios escritos a mano.
 - Reutilizá sus componentes (`project/components/`), con los mismos nombres y props. Adaptalos a TypeScript; no uses el `bundle.js` tal cual.
 - **Si falta algo o no alcanza:** proponé el cambio al usuario, actualizá primero el sistema de diseño y después el código. Nunca al revés ni con excepciones locales.
 
