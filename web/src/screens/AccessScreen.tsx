@@ -8,6 +8,7 @@ import { useOnline, useSlow } from "../api/status.ts";
 import symbol from "../assets/simbolo.svg";
 import { GoogleButton, type GoogleButtonState } from "../components/GoogleButton.tsx";
 import { Notice } from "../components/Notice.tsx";
+import { forgetCampaigns } from "../registry/known.ts";
 import { writeHint } from "../session/hint.ts";
 import { useTitle } from "./Screen.tsx";
 
@@ -46,6 +47,7 @@ export function AccessScreen() {
   useEffect(() => {
     if (!signedOut) return;
     writeHint(null);
+    forgetCampaigns();
     // Quien entre después en esta pestaña puede ser otra persona.
     client.removeQueries({ queryKey: ["campaigns"] });
     client.removeQueries({ queryKey: ["records"] });

@@ -1,13 +1,19 @@
 import type { Campaign, PlaceRecord, SavedRecord } from "@vigilia/shared/api";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useMatch, useNavigate } from "react-router";
+import { LIMITS } from "@vigilia/shared/limits";
+import { clean } from "@vigilia/shared/text";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { request, RequestFailure } from "../api/client.ts";
 import { useOnline, useSlow } from "../api/status.ts";
+import type { NoteStatus } from "../components/NotesField.tsx";
 import type { NoticeKind } from "../components/Notice.tsx";
 import type { ToastMessage } from "../components/Toast.tsx";
 import { getActiveId, setActiveId, subscribeActiveId } from "./active.ts";
+import { phoneDrafts } from "./drafts.ts";
+import { knownCampaigns, rememberCampaigns } from "./known.ts";
 import { placeName } from "./names.ts";
+import { createNotes, entryOf, isConfirmed, type NoteEntry, type Resolution } from "./notes.ts";
 import { createSaver, pendingFor, type Failed, type Target } from "./saver.ts";
 
 /** Leer los registros tiene un tope de 60 por hora: lo leído vale unos minutos. */
@@ -23,16 +29,37 @@ export interface Registry {
   campaign: Campaign | null;
   /** null mientras no se conoce: nunca se muestra "no visitado" sin saberlo. */
   records: ReadonlyMap<string, PlaceRecord> | null;
-  notice: { kind: NoticeKind; text?: string } | null;
+  notice: { kind: NoticeKind; text?: string; action?: string } | null;
   /** Lo que hace el botón del aviso. */
   onNotice: () => void;
   /** La API respondió que no hay sesión. */
   signedOut: boolean;
   /** Hay conexión y sesión: se puede guardar. */
   canSave: boolean;
-  /** Hay marcas viajando. */
+  /** Hay marcas o notas guardándose. */
   saving: boolean;
   mark: (placeId: string, visited: boolean) => void;
+  noteOf: (placeId: string) => NoteView;
+  hasNote: (placeId: string) => boolean;
+  editNote: (placeId: string, text: string) => void;
+  /** Guarda ya, sin esperar la pausa. */
+  flushNote: (placeId: string) => void;
+  retryNote: (placeId: string) => void;
+  resolveNote: (placeId: string, choice: Resolution) => void;
+  /** Notas de esta cuenta que solo están en el teléfono, incluidas las de otras pestañas. */
+  unsavedNotes: () => number;
+  syncNotes: () => void;
+  /** Sin campañas indicadas, las de toda la cuenta. */
+  discardNotes: (campaignIds?: readonly string[]) => void;
+  /** Deja de guardar notas, sin borrarlas. */
+  stopNotes: () => void;
+}
+
+interface NoteView {
+  value: string;
+  status: NoteStatus;
+  message?: string | undefined;
+  theirs?: NoteEntry["theirs"];
 }
 
 const hasCode = (error: unknown, code: string) => error instanceof RequestFailure && error.code === code;
@@ -55,9 +82,13 @@ async function saveVisited(client: QueryClient, { campaignId, placeId }: Target,
   const saved = await request<SavedRecord>(path, { method: "PUT", body: { visited } });
   const records = await patchQuery<PlaceRecord[]>(client, recordsKey(campaignId), (old) => {
     const before = old.find((record) => record.placeId === placeId);
-    return [...old.filter((record) => record !== before), { notes: before?.notes ?? "", ...saved }];
+    // La respuesta no trae el texto. Si la nota cambió en otro lado, tomar la versión nueva con el texto viejo
+    // haría que el próximo guardado la pise: se conserva la versión conocida y se relee.
+    const known = { notes: before?.notes ?? "", notesVersion: before?.notesVersion ?? 0 };
+    return [...old.filter((record) => record !== before), { ...saved, ...known }];
   });
   if (!records) return;
+  if (records.find((record) => record.placeId === placeId)?.notesVersion !== saved.notesVersion) void client.invalidateQueries({ queryKey: recordsKey(campaignId) });
   const total = records.filter((record) => record.visited).length;
   await patchQuery<Campaign[]>(client, CAMPAIGNS, (old) => old.map((c) => (c.id === campaignId ? { ...c, visited: total } : c)));
 }
@@ -113,6 +144,56 @@ function useMarks(client: QueryClient, notify: Notify, signIn: () => void) {
   };
 }
 
+async function saveNote(client: QueryClient, { campaignId, placeId }: Target, note: Pick<PlaceRecord, "notes" | "notesVersion">) {
+  const remember = (saved: PlaceRecord) =>
+    patchQuery<PlaceRecord[]>(client, recordsKey(campaignId), (old) => {
+      const before = old.find((record) => record.placeId === placeId);
+      // La marca tiene su propio guardado y puede ser más nueva que esta respuesta.
+      return [...old.filter((record) => record !== before), { ...saved, visited: before?.visited ?? saved.visited }];
+    });
+  try {
+    const path = `/api/campaigns/${campaignId}/places/${placeId}/notes`;
+    const saved = await request<SavedRecord>(path, { method: "PUT", body: note });
+    await remember({ ...saved, notes: note.notes });
+    return saved.notesVersion;
+  } catch (error) {
+    if (error instanceof RequestFailure && error.current) await remember(error.current);
+    throw error;
+  }
+}
+
+function explainNote(error: unknown): { message: string; full: boolean } {
+  const full = hasCode(error, "notes_quota");
+  let message = "No se pudo guardar. Tu texto sigue acá.";
+  if (hasCode(error, "unauthenticated")) message = EXPIRED;
+  else if (hasCode(error, "not_found")) message = "Esta campaña ya no existe.";
+  else if (full || hasCode(error, "rate_limited")) message = (error as RequestFailure).message;
+  return { message, full };
+}
+
+const EXPIRED = "Tu sesión venció. Queda en este teléfono.";
+const NOT_STORED = "No se pudo guardar ni en este teléfono. No cierres la app.";
+
+function useNotes(client: QueryClient) {
+  const [notes] = useState(() =>
+    createNotes({
+      save: (target, note) => saveNote(client, target, note),
+      conflictOf: (error) => (error instanceof RequestFailure ? (error.current ?? null) : null),
+      explain(error) {
+        // Al releer la lista se muestra qué pasó con la sesión o la campaña.
+        if (hasCode(error, "unauthenticated") || hasCode(error, "not_found")) void client.invalidateQueries({ queryKey: CAMPAIGNS });
+        return explainNote(error);
+      },
+      // Se relee al volver a mirar la pantalla: hacerlo con cada guardado ajeno agotaría el tope de lecturas.
+      onSettledElsewhere: ({ campaignId }) => void client.invalidateQueries({ queryKey: recordsKey(campaignId), refetchType: "none" }),
+      storage: phoneDrafts,
+      isOnline: () => navigator.onLine,
+      max: LIMITS.notes,
+    }),
+  );
+  return { notes, ...useSyncExternalStore(notes.subscribe, notes.snapshot) };
+}
+
 /** Lleva el foco a la fila de un lugar o, si no está o no se puede usar, al título. */
 function focusRow(placeId: string) {
   const row = document.getElementById(`visitado-${placeId}`);
@@ -136,6 +217,7 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
     queryKey: CAMPAIGNS,
     queryFn: async ({ signal }) => {
       const list = (await request<{ campaigns: Campaign[] }>("/api/campaigns", { signal })).campaigns;
+      rememberCampaigns(list.map(({ id }) => id));
       const before = getActiveId();
       const newest = list.at(-1);
       if (newest && !list.some((campaign) => campaign.id === before)) {
@@ -160,6 +242,9 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
   });
   const { change, retry: retryMarks, pending, failed } = useMarks(client, notify, signIn);
 
+  const { notes, entries, confirmed } = useNotes(client);
+  const here = useMatch("/lugares/:placeId")?.params.placeId;
+
   const byPlace = useMemo(() => {
     if (!records.data || !campaignId) return null;
     const map = new Map(records.data.map((record) => [record.placeId, record]));
@@ -183,8 +268,23 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
   // Si ya había fallado, se avisa enseguida: con otra pausa parecería que el botón no hizo nada.
   const retrying = waiting && campaigns.errorUpdateCount + records.errorUpdateCount > 0;
   const slow = useSlow(waiting);
-  const slowSaving = useSlow(online && pending.size > 0);
   const signedOut = hasCode(error, "unauthenticated");
+  const canSave = online && !signedOut;
+
+  // En el teléfono puede haber borradores de otra cuenta: solo cuentan los de estas campañas.
+  const ownIds = campaigns.data?.map(({ id }) => id) ?? [];
+  const drafts = [...entries.values()].filter((entry) => ownIds.includes(entry.campaignId));
+  const savingNotes = canSave && drafts.some(({ phase }) => phase === "waiting" || phase === "saving");
+  const slowSaving = useSlow(online && (pending.size > 0 || drafts.some(({ phase }) => phase === "saving")));
+  const owned = ownIds.join();
+  useEffect(() => {
+    if (!owned || !canSave) return;
+    const sync = () => notes.sync(owned.split(","));
+    // Al abrir y al recuperar la conexión; y al bloquear el teléfono o volver, sin esperar la pausa.
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [notes, owned, canSave]);
 
   // Si al releer resulta que sí se había guardado, no hay nada que reintentar.
   const unsaved = failed.filter(
@@ -202,8 +302,7 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
   else if (signedOut) {
     notice = { kind: "expired" };
     onNotice = signIn;
-  }
-  else if (slow || retrying) notice = { kind: "waking" };
+  } else if (slow || retrying) notice = { kind: "waking" };
   else if (slowSaving) notice = { kind: "saving" };
   else if (error instanceof RequestFailure && error.code === "rate_limited") notice = { kind: "error", text: error.message };
   else if (error) notice = { kind: "error" };
@@ -212,15 +311,96 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
     onNotice = retryMarks;
   }
 
+  // La nota que se está viendo ya muestra su estado.
+  const elsewhere = drafts.filter((entry) => entry.placeId !== here || entry.campaignId !== campaignId);
+  const stuck = elsewhere.find(({ phase, full }) => phase === "conflict" || phase === "over" || full);
+  const failedNotes = elsewhere.filter(({ phase }) => phase === "failed");
+  const titleOf = (entry: NoteEntry) => {
+    const other = entry.campaignId === campaignId ? undefined : campaigns.data?.find(({ id }) => id === entry.campaignId);
+    return { other, title: `La nota de ${placeName(entry.placeId)}${other ? ` en «${other.name}»` : ""}` };
+  };
+  if (!notice && stuck) {
+    const { title, other } = titleOf(stuck);
+    const problem = stuck.phase === "conflict" ? "tiene dos versiones." : stuck.phase === "over" ? "es muy larga y no se guardó." : "no se guardó: no queda espacio.";
+    notice = { kind: "error", text: `${title} ${problem}`, action: "Ver nota" };
+    onNotice = () => {
+      setActiveId(stuck.campaignId);
+      if (other) notify({ text: `Ahora estás en «${other.name}».` });
+      void navigate(`/lugares/${stuck.placeId}`);
+    };
+  } else if (!notice && failedNotes[0]) {
+    const where = failedNotes.every(({ stored }) => stored) ? "en este teléfono" : "solo en esta pantalla: no cierres la app";
+    const text =
+      failedNotes.length === 1
+        ? `${titleOf(failedNotes[0]).title} no se guardó. Queda ${where}.`
+        : `${failedNotes.length} notas sin guardar. Quedan ${where}.`;
+    notice = { kind: "error", text };
+    onNotice = () => notes.sync(ownIds);
+  }
+
+  const target = (placeId: string): Target => ({ campaignId: campaignId ?? "", placeId });
+  const savedNote = (placeId: string) => {
+    if (!records.data) return null;
+    return records.data.find((record) => record.placeId === placeId) ?? { notes: "", notesVersion: 0 };
+  };
+  const noteOf = (placeId: string): NoteView => {
+    const entry = entryOf(entries, target(placeId));
+    if (!entry) {
+      const saved = savedNote(placeId);
+      if (!saved && !online) return { value: "", status: "unavailable", message: "Sin conexión. Tu nota se carga cuando vuelva." };
+      if (!saved) return { value: "", status: error ? "unavailable" : "loading" };
+      return { value: saved.notes, status: isConfirmed(confirmed, target(placeId)) ? "saved" : "idle" };
+    }
+    const { text: value, theirs, phase, message } = entry;
+    if (phase === "conflict") return { value, theirs, status: "conflict" };
+    if (phase === "over") return { value, status: "error" };
+    if (!entry.stored && (!canSave || phase === "failed")) return { value, status: "error", message: NOT_STORED };
+    if (!online) return { value, status: "offline" };
+    if (signedOut) return { value, status: "error", message: EXPIRED };
+    return phase === "failed" ? { value, status: "error", message } : { value, status: "pending" };
+  };
+
   return {
     campaigns: campaigns.data ?? null,
     campaign,
     records: byPlace,
     notice,
     signedOut,
-    canSave: online && !signedOut,
+    canSave,
     onNotice,
-    saving: pending.size > 0,
+    saving: pending.size > 0 || savingNotes,
+    noteOf,
+    hasNote: (placeId) => (entryOf(entries, target(placeId))?.text ?? savedNote(placeId)?.notes ?? "") !== "",
+    editNote(placeId, typed) {
+      // Igual que la API: si no, lo guardado no coincidiría con lo escrito.
+      const text = clean(typed);
+      // Con un borrador alcanza para seguir escribiendo, aunque no se haya cargado lo guardado.
+      const saved = savedNote(placeId) ?? entryOf(entries, target(placeId))?.theirs;
+      if (campaignId && (saved || entryOf(entries, target(placeId)))) notes.edit(target(placeId), text, saved ?? { notes: "", notesVersion: -1 });
+    },
+    flushNote: (placeId) => notes.flush(target(placeId)),
+    retryNote: (placeId) => (entryOf(entries, target(placeId)) ? notes.flush(target(placeId)) : reload()),
+    resolveNote(placeId, choice) {
+      const to = target(placeId);
+      const entry = entryOf(entries, to);
+      notes.resolve(to, choice);
+      if (choice === "merge" || !entry?.theirs) return;
+      const lost = choice === "theirs" ? entry.text : entry.theirs.notes;
+      notify({
+        text: choice === "theirs" ? "Quedó la nota guardada." : "Quedó la nota de este teléfono.",
+        action: {
+          label: "Deshacer",
+          run: () => {
+            const now = client.getQueryData<PlaceRecord[]>(recordsKey(to.campaignId))?.find((record) => record.placeId === placeId);
+            notes.edit(to, lost, now ?? { notes: "", notesVersion: 0 });
+          },
+        },
+      });
+    },
+    unsavedNotes: () => notes.unsaved([...knownCampaigns(), ...ownIds]),
+    syncNotes: () => notes.sync(ownIds),
+    discardNotes: (campaignIds = [...knownCampaigns(), ...ownIds]) => notes.discard(campaignIds),
+    stopNotes: notes.stop,
     mark(placeId, visited) {
       if (!campaignId) return;
       const target = { campaignId, placeId };

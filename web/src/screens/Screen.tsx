@@ -12,32 +12,37 @@ export function useTitle(title: string) {
 
 interface ScreenProps {
   title: string;
+  /** Reemplaza el encabezado común. */
+  header?: ReactNode;
   /** Sin selector de campaña arriba: la pantalla ya las muestra. */
   plain?: boolean;
   children: ReactNode;
 }
 
 /** Pantalla con sesión: encabezado con la campaña, un aviso si hace falta y el contenido. */
-export function Screen({ title, plain = false, children }: ScreenProps) {
+export function Screen({ title, header, plain = false, children }: ScreenProps) {
   const { registry, selectCampaign, campaignActions } = useShell();
   useTitle(title);
   const { notice } = registry;
   return (
     <>
-      <TopBar title={title}>
-        {!plain && (
-          <CampaignSelector
-            campaigns={registry.campaigns}
-            active={registry.campaign}
-            onSelect={selectCampaign}
-            onCreate={campaignActions.create}
-          />
-        )}
-      </TopBar>
+      {header ?? (
+        <TopBar title={title}>
+          {!plain && (
+            <CampaignSelector
+              campaigns={registry.campaigns}
+              active={registry.campaign}
+              onSelect={selectCampaign}
+              onCreate={campaignActions.create}
+            />
+          )}
+        </TopBar>
+      )}
       <main className="page">
         <Notice
           kind={notice?.kind ?? null}
           text={notice?.text}
+          action={notice?.action}
           onAction={registry.onNotice}
         />
         {children}

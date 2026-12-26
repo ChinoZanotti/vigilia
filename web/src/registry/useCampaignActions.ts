@@ -5,7 +5,7 @@ import { getActiveId, setActiveId } from "./active.ts";
 import { CAMPAIGNS, patchQuery, recordsKey, type Notify } from "./useRegistry.ts";
 
 /** Crear, renombrar y borrar. Si algo falla, la promesa se rechaza con un texto para mostrar en la hoja. */
-export function useCampaignActions(notify: Notify) {
+export function useCampaignActions(notify: Notify, onRemoved: (id: string) => void) {
   const client = useQueryClient();
 
   const update = (change: (list: Campaign[]) => Campaign[]) => patchQuery<Campaign[]>(client, CAMPAIGNS, change);
@@ -60,6 +60,7 @@ export function useCampaignActions(notify: Notify) {
       if (wasActive && next) setActiveId(next.id);
       await update((list) => list.filter((campaign) => campaign.id !== id));
       client.removeQueries({ queryKey: recordsKey(id) });
+      onRemoved(id);
       notify({ text: `Borraste «${name}».${wasActive && next ? ` Ahora estás en «${next.name}».` : ""}` });
     },
   };

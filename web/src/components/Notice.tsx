@@ -14,19 +14,21 @@ const MESSAGES: Record<NoticeKind, { text: string; action?: string }> = {
 interface NoticeProps {
   kind: NoticeKind | null;
   text?: string | undefined;
-  onAction?: () => void;
+  /** Reemplaza el texto del botón. */
+  action?: string | undefined;
+  onAction?: (() => void) | undefined;
 }
 
 /** Queda siempre montado, para que el lector de pantalla anuncie el cambio. */
-export function Notice({ kind, text, onAction }: NoticeProps) {
+export function Notice({ kind, text, action, onAction }: NoticeProps) {
   return (
     <div className="notice-slot" role={kind === "expired" ? "alert" : "status"}>
-      {kind && <Message kind={kind} text={text} onAction={onAction} />}
+      {kind && <Message kind={kind} text={text} action={action} onAction={onAction} />}
     </div>
   );
 }
 
-function Message({ kind, text, onAction }: { kind: NoticeKind; text: string | undefined; onAction: (() => void) | undefined }) {
+function Message({ kind, text, action, onAction }: NoticeProps & { kind: NoticeKind }) {
   const block = useFocusFallback();
   const message = MESSAGES[kind];
   return (
@@ -35,7 +37,7 @@ function Message({ kind, text, onAction }: { kind: NoticeKind; text: string | un
       <span className="msg">{text ?? message.text}</span>
       {onAction && message.action && (
         <button type="button" className="btn" onClick={onAction}>
-          {message.action}
+          {action ?? message.action}
         </button>
       )}
     </div>

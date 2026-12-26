@@ -1,4 +1,4 @@
-import type { ApiError, ErrorCode } from "@vigilia/shared/api";
+import type { ApiError, ErrorCode, PlaceRecord } from "@vigilia/shared/api";
 
 /** El plan gratuito tarda hasta un minuto en despertar la API: se espera un poco más. */
 const TIMEOUT = 70_000;
@@ -9,12 +9,15 @@ const RETRIES_INTERNAL = 2;
 export class RequestFailure extends Error {
   readonly code: ErrorCode | null;
   readonly status: number;
+  /** Solo en notes_conflict: lo que hay guardado. */
+  readonly current: PlaceRecord | undefined;
 
-  constructor(code: ErrorCode | null, status: number, message: string) {
+  constructor(code: ErrorCode | null, status: number, message: string, current?: PlaceRecord) {
     super(message);
     this.name = "RequestFailure";
     this.code = code;
     this.status = status;
+    this.current = current;
   }
 }
 
@@ -58,7 +61,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
   if (response.ok) return data as T;
   if (!isApiError(data)) throw asleep(response.status);
-  throw new RequestFailure(data.error.code, response.status, data.error.message);
+  throw new RequestFailure(data.error.code, response.status, data.error.message, data.current);
 }
 
 /** Nunca se reintenta un 4xx: no se arregla solo y gasta el cupo de pedidos. */

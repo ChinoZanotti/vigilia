@@ -35,7 +35,8 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 - Para abrir Planetas sin esperar a la API se guarda en el teléfono un indicador de "hubo sesión", nunca un token.
 - Marcar "visitado" es inmediato y ofrece Deshacer 6 segundos. Se guarda de a un pedido por lugar y queda lo último (`registry/saver.ts`); si falla, la marca vuelve atrás y lo pendiente queda en el `Notice` con Reintentar hasta resolverse. Sin conexión no se puede marcar. Desmarcar no borra la nota.
 - En la fase 8, Ajustes no muestra Exportar, Borrar mi cuenta ni Privacidad: se agregan cuando funcionen (fase 9).
-- Ante un 409, se muestran las dos versiones de la nota y elige el usuario.
+- Ante un 409, se muestran las dos versiones de la nota y elige el usuario. La hoja no se abre sola mientras escribe: queda Resolver. Descartar una versión ofrece Deshacer. Juntar pone primero la guardada y abajo la del teléfono.
+- Cerrar sesión con notas sin guardar avisa cuántas son y deja elegir.
 
 ## Reglas visuales
 - Un solo tema, Noche: oscuro con fondo azul. Sin modo claro, sin selector y sin seguir la preferencia del teléfono (`prefers-color-scheme`).
@@ -59,4 +60,4 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 - Búsqueda y filtros en el cliente, sobre el catálogo local; ignoran mayúsculas, acentos, espacios, guiones y barras.
 - El front importa los topes desde `@vigilia/shared/limits`. De `@vigilia/shared/api` usa solo tipos: lo demás cargaría Zod.
 - Toda pantalla resuelve carga, vacío, error y sesión vencida.
-- **Nunca pierdas una nota:** se guarda con demora breve al escribir, se muestra el estado, y si falla el texto se conserva y se puede reintentar. El borrador queda en el teléfono según `seguridad.md`.
+- **Nunca pierdas una nota** (`registry/notes.ts` y `drafts.ts`): cada cambio queda primero en el teléfono, se guarda tras 1,5 s sin escribir y el borrador se borra recién cuando el servidor confirma. Un pedido por nota. Lo pendiente se envía solo al abrir la app, al volver la conexión y al bloquear el teléfono. Nunca tomes una `notesVersion` sin su texto: el próximo guardado pisaría la nota de otro dispositivo. Entre pestañas manda lo que hay en el teléfono: antes de enviar o escribir se relee.

@@ -6,22 +6,26 @@ import { retryDelay, shouldRetry } from "../api/client.ts";
 import { AccessScreen } from "../screens/AccessScreen.tsx";
 import { NotFoundScreen } from "../screens/NotFoundScreen.tsx";
 import { SettingsScreen } from "../screens/SettingsScreen.tsx";
+import { PlaceScreen } from "../screens/PlaceScreen.tsx";
 import { PlanetsScreen } from "../screens/PlanetsScreen.tsx";
 import { SystemsScreen } from "../screens/SystemsScreen.tsx";
 import { Shell } from "./Shell.tsx";
 
 const queries = new QueryClient({ defaultOptions: { queries: { retry: shouldRetry, retryDelay } } });
 
-/** Al navegar, el foco va al título de la pantalla o, desde Sistemas, al encabezado del grupo. */
+/** Al navegar, el foco va al título; desde Sistemas, al encabezado del grupo; al volver de un lugar, a su fila. */
 function Root() {
-  const { key, hash } = useLocation();
-  const previous = useRef(key);
+  const { key, hash, pathname } = useLocation();
+  const previous = useRef({ key, pathname });
   useEffect(() => {
-    if (previous.current === key) return;
-    previous.current = key;
+    const from = previous.current;
+    if (from.key === key) return;
+    previous.current = { key, pathname };
+    const place = /^\/lugares\/(.+)$/.exec(from.pathname)?.[1];
+    const row = place && pathname === "/" ? document.getElementById(`lugar-${place}`) : null;
     const group = hash ? document.getElementById(hash.slice(1)) : null;
-    (group?.querySelector("h2") ?? document.querySelector("h1"))?.focus({ preventScroll: true });
-  }, [key, hash]);
+    (group?.querySelector("h2") ?? row ?? document.querySelector("h1"))?.focus({ preventScroll: true });
+  }, [key, hash, pathname]);
   return (
     <>
       <Outlet />
@@ -39,6 +43,7 @@ const router = createBrowserRouter([
         Component: Shell,
         children: [
           { path: "/", Component: PlanetsScreen },
+          { path: "/lugares/:placeId", Component: PlaceScreen },
           { path: "/sistemas", Component: SystemsScreen },
           { path: "/ajustes", Component: SettingsScreen },
         ],

@@ -137,6 +137,20 @@
   border-radius: var(--radius-md);
   background: var(--surface);
 }
+.row .open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--size-target);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+.row .open > svg {
+  flex: none;
+}
 .row .name {
   display: flex;
   flex-direction: column;
@@ -245,6 +259,30 @@
 }
 .top h1 {
   font: var(--text-title);
+  overflow-wrap: anywhere;
+}
+.top h1.code {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.top.inner {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+.top.inner .heading {
+  flex: 1;
+  min-width: 0;
+}
+/* Con letra muy grande o poca altura, fijo taparía lo que se escribe. */
+@media (max-height: 30em) {
+  .top.inner {
+    position: static;
+  }
+}
+.top .heading p {
+  color: var(--text-muted);
+  font: var(--text-label);
+  font-weight: 400;
 }
 .nav {
   position: fixed;
@@ -344,6 +382,11 @@
   border-color: var(--primary);
   background: var(--primary);
   color: var(--on-primary);
+}
+.btn.visited {
+  border-color: var(--visited);
+  background: var(--visited);
+  color: var(--on-visited);
 }
 .btn.danger {
   border-color: var(--danger);
@@ -459,6 +502,66 @@
 }
 .text-field input[aria-invalid="true"] {
   border: var(--border-width-strong) solid var(--danger);
+}
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.notes label {
+  font: var(--text-label);
+}
+.notes textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: var(--space-3) var(--space-4);
+  resize: vertical;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.notes textarea:disabled {
+  opacity: 0.7;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-target);
+  color: var(--text-muted);
+  font: var(--text-label);
+  font-weight: 400;
+}
+.foot .msg {
+  display: flex;
+  flex: 1 1 9rem;
+  align-items: center;
+  gap: var(--space-2);
+}
+.foot .bad {
+  color: var(--danger);
+  font-weight: 500;
+}
+.foot .saved svg {
+  color: var(--visited);
+}
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.version strong {
+  font: var(--text-label-strong);
+}
+.version p {
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
 }
 .options {
   display: flex;
