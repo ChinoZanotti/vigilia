@@ -9,6 +9,8 @@
 BEGIN;
 
 CREATE ROLE vigilia_api NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+ALTER ROLE vigilia_api SET statement_timeout = '8s';
+ALTER ROLE vigilia_api SET idle_in_transaction_session_timeout = '15s';
 
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO vigilia_api;

@@ -2,7 +2,7 @@
 
 App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la mesa, desde el celular, con una mano. Interfaz en español con voseo.
 
-**Estado:** base del código y catálogo listos; sin cuentas ni base de datos todavía. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
+**Estado:** catálogo, login con Google y sesiones listos en el código; faltan la API de campañas y las pantallas. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
 
 **Tareas:** `tareas.md` (local, fuera de git) tiene las fases y sus controles. Leelo al empezar y marcá lo que quede terminado y comprobado. No pases de fase con un control pendiente.
 
@@ -52,6 +52,7 @@ web/      front
 api/      servidor, esquema de base y migraciones
 shared/   esquemas Zod, tipos y catálogo de lugares (estático, no va en la base)
 e2e/      pruebas de navegador
+scripts/  base local, migraciones y arranque de pruebas
 render.yaml  servicios, reescrituras y cabeceras de Render
 reglamento/  reglas y mapas del juego, solo consulta local
 ```
@@ -64,16 +65,18 @@ El plan gratuito de Render duerme la API por inactividad. La primera carga tarda
 ## Comandos
 ```
 npm ci              instala exactamente el package-lock
-npm run dev         front (5173) y API (3000)
+npm run dev         base local, front (5173) y API (3000)
 npm run typecheck
 npm run lint
 npm test            unitarias e integración
 npm run test:e2e    compila el front y lo prueba en el Chrome instalado
 npm run tokens      regenera tokens.css desde web/design/tokens.json
 ```
-Previsto: `npm run db:migrate` (fase 6).
+`npm run db:generate` crea una migración desde `api/src/db/schema.ts`. `npm run db:migrate` la aplica en Neon: lo corre solo el usuario.
 
 - La API corre TypeScript directo en Node 24, sin compilar: solo sintaxis que se pueda borrar (sin `enum` ni propiedades en el constructor) e imports con extensión `.ts`.
+- Las pruebas y `npm run dev` usan un Postgres propio en `.local/` con los programas de PostgreSQL 18 instalados (`PG_BIN` si no están en el PATH). Las pruebas se conectan con el rol limitado.
+- Si `npm install -w` falla con un error interno, agregá `--package-lock-only` y después corré `npm install`.
 - TypeScript queda en 6.0 hasta que `typescript-eslint` admita la 7.
 - `.npmrc` impide instalar versiones de menos de 14 días y que los paquetes ejecuten scripts al instalarse.
 

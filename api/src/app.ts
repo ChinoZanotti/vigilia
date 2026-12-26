@@ -1,50 +1,38 @@
 import { randomUUID } from "node:crypto";
-import express, { type ErrorRequestHandler, type Express, type Response } from "express";
+import express, { type Express } from "express";
 import helmet from "helmet";
+import type { Logger } from "pino";
+import { registerGoogleLogin, type GoogleClient } from "./auth/google.ts";
+import { SESSION_DAYS, type Sessions } from "./auth/sessions.ts";
+import { COOKIE_OPTIONS, readCookie } from "./http/cookies.ts";
+import { errorHandler, requestId, sendError } from "./http/errors.ts";
+import { checkOrigin, clientKey, limit } from "./http/protection.ts";
 
-export function sendError(res: Response, status: number, code: string, message: string): void {
-  res.status(status).json({ error: { code, message, requestId: res.locals.requestId as string } });
+const SESSION_COOKIE = "__Host-session";
+
+/**
+ * Peticiones por minuto. "client" separa a quienes comparten el proxy de Render; "ip" es el tope
+ * amplio de ese proxy. Primero va el fino, para que lo que rechaza no gaste el cupo compartido.
+ */
+const LIMITS = { client: 300, ip: 3000, loginClient: 20, login: 600, user: 120 };
+
+export interface AppOptions {
+  /** Origen público del front. Las URL salen de acá, nunca de Host ni X-Forwarded-Host. */
+  origin: string;
+  logger: Logger;
+  sessions: Sessions;
+  google: GoogleClient;
+  limits?: Partial<typeof LIMITS>;
+  /** Rutas con sesión que se suman en pruebas. */
+  register?: (app: Express) => void;
 }
 
-// Un status 4xx solo es del cliente si el error está marcado como público (http-errors).
-// Los de otros servicios, como Google, también traen status y son fallas nuestras.
-function clientStatus(error: unknown): number | null {
-  if (error instanceof URIError) return 400;
-  if (typeof error !== "object" || error === null) return null;
-  if (!("expose" in error) || error.expose !== true || !("status" in error)) return null;
-  const { status } = error;
-  return typeof status === "number" && status >= 400 && status < 500 ? status : null;
-}
-
-/** Solo códigos con forma de constante: el mensaje y la causa pueden traer datos sensibles. */
-export function errorCode(error: unknown): string | undefined {
-  const code = error instanceof Error && "code" in error ? error.code : undefined;
-  return typeof code === "string" && /^[A-Z_]+$/.test(code) ? code : undefined;
-}
-
-const onError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
-  if (res.headersSent) {
-    next(error);
-    return;
-  }
-  const status = clientStatus(error);
-  if (status !== null) {
-    sendError(res, status, "bad_request", "La petición no es válida.");
-    return;
-  }
-  console.error(
-    JSON.stringify({
-      level: "error",
-      requestId: res.locals.requestId as string,
-      error: error instanceof Error ? error.name : "unknown",
-      code: errorCode(error),
-    }),
-  );
-  sendError(res, 500, "internal", "Algo salió mal. Probá de nuevo.");
-};
-
-export function createApp(register?: (app: Express) => void): Express {
+export function createApp(options: AppOptions): Express {
+  const { origin, logger, sessions, google, register } = options;
+  const limits = { ...LIMITS, ...options.limits };
   const app = express();
+  // Medido en Render entrando directo: con más saltos, la IP se podría falsificar.
+  app.set("trust proxy", 3);
   app.use(helmet());
   app.use((_req, res, next) => {
     res.locals.requestId = randomUUID();
@@ -52,16 +40,63 @@ export function createApp(register?: (app: Express) => void): Express {
     res.set("Cache-Control", "no-store");
     next();
   });
-  app.use(express.json({ limit: "32kb" }));
 
+  // Rutas públicas. Todo lo que se registre después de requireSession exige sesión.
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
+  });
+  app.use(limit("client", limits.client, logger, clientKey));
+  app.use(limit("ip", limits.ip, logger));
+  app.use(checkOrigin(origin, logger));
+  app.use(express.json({ limit: "32kb" }));
+
+  app.use("/api/auth/google", limit("login_client", limits.loginClient, logger, clientKey));
+  app.use("/api/auth/google", limit("login", limits.login, logger));
+  registerGoogleLogin(app, {
+    ...google,
+    origin,
+    logger,
+    onLogin: async (req, res, sub) => {
+      const token = await sessions.open(sub, readCookie(req, SESSION_COOKIE));
+      logger.info({ event: "login", requestId: requestId(res) });
+      res.cookie(SESSION_COOKIE, token, { ...COOKIE_OPTIONS, maxAge: SESSION_DAYS * 86_400_000 });
+      res.redirect(302, "/");
+    },
+  });
+  app.post("/api/auth/logout", async (req, res) => {
+    const token = readCookie(req, SESSION_COOKIE);
+    if (token) {
+      await sessions.close(token);
+      logger.info({ event: "logout", requestId: requestId(res) });
+    }
+    res.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS);
+    res.status(204).end();
+  });
+
+  app.use(async (req, res, next) => {
+    const token = readCookie(req, SESSION_COOKIE);
+    const userId = token ? await sessions.find(token) : null;
+    if (!userId) {
+      if (token) {
+        logger.info({ event: "session_rejected", requestId: requestId(res) });
+        res.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS);
+      }
+      sendError(res, 401, "unauthenticated", "Ingresá para continuar.");
+      return;
+    }
+    res.locals.userId = userId;
+    next();
+  });
+  app.use(limit("user", limits.user, logger, (_req, res) => res.locals.userId as string));
+
+  app.get("/api/me", (_req, res) => {
+    res.json({ id: res.locals.userId as string });
   });
   register?.(app);
 
   app.use((_req, res) => {
     sendError(res, 404, "not_found", "No encontramos lo que buscás.");
   });
-  app.use(onError);
+  app.use(errorHandler(logger));
   return app;
 }
