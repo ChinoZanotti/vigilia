@@ -10,7 +10,7 @@ import { SystemHeader } from "../components/SystemCard.tsx";
 import { Screen } from "./Screen.tsx";
 
 export function PlanetsScreen() {
-  const { registry, filters, setFilters } = useShell();
+  const { registry, filters, setFilters, toggleVisited } = useShell();
   const { records } = registry;
   const results = useMemo(() => filterCatalog(systems, filters, records), [filters, records]);
   const total = results.reduce((sum, system) => sum + system.places.length, 0);
@@ -68,13 +68,9 @@ export function PlanetsScreen() {
                   alias={place.alias}
                   landing={place.landing}
                   visited={records && isVisited(records, place.id)}
-                  hasNote={Boolean(records?.get(place.id)?.notes)}
+                  hasNote={registry.hasNote(place.id)}
                   disabled={!registry.canSave}
-                  onToggle={() => {
-                    if (!records) return;
-                    setFilters({ ...filters, kept: new Set([...filters.kept, place.id]) });
-                    registry.mark(place.id, !isVisited(records, place.id));
-                  }}
+                  onToggle={() => toggleVisited(place.id)}
                 />
               ))}
             </ul>

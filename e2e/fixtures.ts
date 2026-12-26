@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { test as base, expect, type Page } from "@playwright/test";
 import type { Campaign, PlaceRecord } from "@vigilia/shared/api";
 import { createSessions } from "../api/src/auth/sessions.ts";
@@ -11,13 +11,18 @@ const ORIGIN = "http://localhost:4173";
 interface Account {
   campaign: Campaign;
   setVisited: (placeId: string, visited?: boolean) => Promise<void>;
-  setNotes: (placeId: string, notes: string) => Promise<void>;
+  /** `version`: la guardada hasta ahora. */
+  setNotes: (placeId: string, notes: string, version?: number) => Promise<void>;
+  /** Texto guardado de verdad. */
+  note: (placeId: string, campaignId?: string) => Promise<string | undefined>;
   addCampaign: (name: string) => Promise<Campaign>;
   removeCampaign: (id: string) => Promise<void>;
   /** Lo que quedó guardado de verdad. */
   visited: (campaignId?: string) => Promise<string[]>;
   /** Como si la sesión hubiera vencido. */
   closeSession: () => Promise<void>;
+  /** La misma cuenta vuelve a entrar. */
+  reopenSession: () => Promise<void>;
 }
 
 /**
@@ -25,13 +30,24 @@ interface Account {
  * de la API: no hay ninguna entrada alternativa al login.
  */
 export const test = base.extend<{ account: Account }>({
+  // Cada prueba es otro teléfono: juntas pasarían el límite de pedidos por cliente. Son 6 saltos, como en Render.
+  // eslint-disable-next-line no-empty-pattern
+  extraHTTPHeaders: async ({}, use) => {
+    const ip = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+    await use({ "X-Forwarded-For": Array(6).fill(ip).join(", ") });
+  },
   account: async ({ context, page }, use) => {
     const database = connect(DATABASE_URL, createLogger({ write: () => undefined }));
     const sessions = createSessions(database);
-    const token = await sessions.open(`prueba-${randomUUID()}`, null);
-    await context.addCookies([
-      { name: "__Host-session", value: token, domain: "localhost", path: "/", httpOnly: true, secure: true, sameSite: "Lax" },
-    ]);
+    const sub = `prueba-${randomUUID()}`;
+    const enter = async () => {
+      const value = await sessions.open(sub, null);
+      await context.addCookies([
+        { name: "__Host-session", value, domain: "localhost", path: "/", httpOnly: true, secure: true, sameSite: "Lax" },
+      ]);
+      return value;
+    };
+    const token = await enter();
     const { campaigns } = (await (await page.request.get("/api/campaigns")).json()) as { campaigns: Campaign[] };
     const [campaign] = campaigns;
     if (!campaign) throw new Error("Falta la primera campaña");
@@ -39,20 +55,23 @@ export const test = base.extend<{ account: Account }>({
       const response = await page.request.put(`/api/campaigns/${campaign.id}/places/${path}`, { data, headers: { Origin: ORIGIN } });
       expect(response.status()).toBe(200);
     };
+    const readRecords = async (id: string) =>
+      ((await (await page.request.get(`/api/campaigns/${id}/records`)).json()) as { records: PlaceRecord[] }).records;
     await use({
       campaign,
       setVisited: (placeId, visited = true) => put(`${placeId}/visited`, { visited }),
-      setNotes: (placeId, notes) => put(`${placeId}/notes`, { notes, notesVersion: 0 }),
+      setNotes: (placeId, notes, notesVersion = 0) => put(`${placeId}/notes`, { notes, notesVersion }),
+      note: async (placeId, id = campaign.id) => (await readRecords(id)).find((record) => record.placeId === placeId)?.notes,
       addCampaign: async (name) =>
         (await (await page.request.post("/api/campaigns", { data: { name }, headers: { Origin: ORIGIN } })).json()) as Campaign,
       removeCampaign: async (id) => {
         expect((await page.request.delete(`/api/campaigns/${id}`, { headers: { Origin: ORIGIN } })).status()).toBe(204);
       },
-      visited: async (id = campaign.id) => {
-        const { records } = (await (await page.request.get(`/api/campaigns/${id}/records`)).json()) as { records: PlaceRecord[] };
-        return records.filter((record) => record.visited).map((record) => record.placeId);
-      },
+      visited: async (id = campaign.id) => (await readRecords(id)).filter((record) => record.visited).map((record) => record.placeId),
       closeSession: () => sessions.close(token),
+      reopenSession: async () => {
+        await enter();
+      },
     });
     await database.close();
   },

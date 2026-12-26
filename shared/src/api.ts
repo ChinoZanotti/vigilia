@@ -1,15 +1,11 @@
 import { z } from "zod";
 import { LIMITS } from "./limits.ts";
+import { clean } from "./text.ts";
 
 export { LIMITS };
 
 /** Reglas y formas que comparten el front y la API. */
 
-/**
- * Quita lo que no se ve y molesta: caracteres de control (Postgres rechaza el nulo y en JSON ocupan
- * seis veces más) y medios emojis, que se guardarían distintos de como se enviaron.
- */
-const clean = (value: string) => value.toWellFormed().replace(/[^\P{Cc}\n\r\t]/gu, "");
 const text = z.string().overwrite(clean);
 
 /** Un nombre se tiene que poder volver a escribir: una sola línea y sin invisibles, salvo los que unen emojis. */
