@@ -113,15 +113,15 @@ test("si guardar demora, se explica", async ({ page, account }) => {
   await expect(page.locator(".notice")).toHaveCount(0);
 });
 
-test("lo recién marcado sigue en Pendientes hasta cambiar de filtro", async ({ page, account }) => {
+test("lo recién marcado sigue en Sin visitar hasta cambiar de filtro", async ({ page, account }) => {
   await open(page);
-  await page.getByRole("button", { name: "Pendientes" }).click();
+  await page.getByRole("button", { name: "Sin visitar" }).click();
   await mark(page, "Pelúcido").click();
   await expect.poll(() => account.visited()).toEqual(["s03-3"]);
   await expect(mark(page, "Pelúcido")).toHaveAttribute("aria-pressed", "true");
   await expect(count(page)).toHaveText("72 lugares");
   await page.getByRole("button", { name: "Todos" }).click();
-  await page.getByRole("button", { name: "Pendientes" }).click();
+  await page.getByRole("button", { name: "Sin visitar" }).click();
   await expect(row(page, "Pelúcido")).toHaveCount(0);
 });
 
@@ -254,4 +254,23 @@ test("con la letra al doble, el aviso no tapa la última fila", async ({ page, a
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const bottom = await last.evaluate((element) => element.closest("li")?.getBoundingClientRect().bottom ?? Infinity);
   expect(bottom).toBeLessThanOrEqual((await toast(page).boundingBox())?.y ?? 0);
+});
+
+test("con la letra al doble y un nombre largo, el aviso no tapa la fila enfocada", async ({ page, account }) => {
+  await account.setDone("s07-2");
+  await open(page);
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const check = page.locator("#visitado-s07-2");
+  await expect(check).toHaveAttribute("aria-pressed", "true");
+  await check.click();
+  await expect(toast(page)).toContainText("Se quitaron «Visitado» y «Nada pendiente»");
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    const shown = await page.evaluate(() => {
+      const box = document.activeElement?.getBoundingClientRect();
+      const top = document.querySelector(".toast")?.getBoundingClientRect().top ?? 0;
+      return Math.min(box?.bottom ?? 0, top) - (box?.top ?? 0);
+    });
+    expect(shown).toBeGreaterThanOrEqual(44);
+  }
 });

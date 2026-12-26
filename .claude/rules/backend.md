@@ -25,7 +25,7 @@ paths:
 
 Ids públicos en UUID. Claves foráneas con borrado en cascada. Fechas en `timestamptz`. Índices en las claves foráneas.
 Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no borra la nota.
-`done` es «nada pendiente»: lo marca solo el jugador y exige `visited`. Va por la misma ruta (`PUT .../visited`, con `done` opcional) en una sola escritura; desmarcar visitado lo quita. No hay `CHECK` en la base, porque la API anterior desmarca sin tocar `done`: se corrige al escribir y al leer. Límite: si se vuelve a esa API, desmarcar y marcar otra vez revive `done`.
+`done` es «nada pendiente»: lo marca solo el jugador y exige `visited`. Va por la misma ruta (`PUT .../visited`, con `done` opcional) en una sola escritura; desmarcar visitado lo quita. No hay `CHECK` en la base, porque la API anterior desmarca sin tocar `done`: se corrige al escribir y al leer. Límite: si se vuelve a esa API, desmarcar y marcar otra vez revive `done`, y los pedidos que lo mandan dan 400.
 
 **Conflictos:** al guardar una nota se envía `notes_version`; si no coincide, 409 con la versión guardada. No se pisa texto en silencio. Marcar "visitado" no usa versión: gana el último. Reenviar el mismo texto no es un conflicto.
 
@@ -50,4 +50,4 @@ Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no bo
 - Versionadas, revisadas a mano y nunca editadas después de aplicarse.
 - Se aplican antes de unir el PR: Render publica la API sola, y Drizzle nombra todas las columnas en cada insert, así que con la base sin migrar fallarían todo guardado y la lectura de los registros.
 - Compatibles con la versión desplegada: primero agregar, después migrar datos y al final quitar.
-- Las de producción las ejecuta el usuario, con un `pg_dump` cifrado, guardado fuera del repositorio y con la restauración ya probada.
+- Las de producción las ejecuta el usuario, con un `pg_dump` cifrado, guardado fuera del repositorio y con la restauración ya probada. Neon agrega `pg_attver` a las columnas: para restaurar en un Postgres común, pasá la copia a SQL con `pg_restore -f` y quitá las líneas `ALTER TABLE ONLY … SET (pg_attver=…);`. La base de destino tiene que estar recién creada.

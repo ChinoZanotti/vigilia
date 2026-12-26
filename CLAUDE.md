@@ -10,7 +10,7 @@ App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la m
 
 ### 1. Registro de planetas (actual)
 - Sirve para recordar **qué lugares ya se visitaron**, buscar por lugar o sistema, y guardar notas por lugar.
-- El jugador marca "visitado": usó ese lugar del mapa e hizo lo que pedía al menos una vez. Sobre un visitado puede marcar además "nada pendiente": ya no le queda nada que hacer ahí. La app nunca la pone ni la sugiere, y siempre se puede quitar (aprobada el 26/12/2026; falta la pantalla). No hay marcas de "volver" ni de "aterricé": el usuario las descartó.
+- El jugador marca "visitado": usó ese lugar del mapa e hizo lo que pedía al menos una vez. Sobre un visitado puede marcar además "nada pendiente": ya no le queda nada que hacer ahí. La app nunca la pone ni la sugiere, y siempre se puede quitar (aprobada el 26/12/2026). No hay marcas de "volver" ni de "aterricé": el usuario las descartó.
 - Un usuario tiene varias campañas; cada una lleva su propio registro. Reiniciar el juego es crear otra campaña.
 - El catálogo sale del libro oficial de Mapas de sistemas: **21 sistemas (páginas 2 a 22), 72 lugares, 18 con aterrizaje**. Está transcripto en `reglamento/datos/mapas.json`.
 - Que un lugar admita aterrizaje es un dato fijo del mapa (símbolo de la nave entre paréntesis), no algo que marque el jugador.
@@ -23,7 +23,7 @@ App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la m
 - Antes de diseñarla hacen falta las cartas de Tripulante y el Registro de la nave. La Sección no parece ser un dato fijo de la carta (`reglamento/reglas/10`, punto 12).
 
 ### Sin spoilers
-Todos los sistemas y lugares se ven desde el inicio: el libro de mapas está a la vista y no es spoiler. Lo que la app nunca muestra es qué pasa en un lugar: ni descripciones, ni costes, ni efectos, ni Entradas. Solo nombre, sistema, página, si admite aterrizaje y lo que anotó el jugador.
+Todos los sistemas y lugares se ven desde el inicio: el libro de mapas está a la vista y no es spoiler. Lo que la app nunca muestra es qué pasa en un lugar: ni descripciones, ni costes, ni efectos, ni Entradas. Solo nombre, sistema, página, si admite aterrizaje y lo que marcó o anotó el jugador.
 
 ## Decisiones tomadas
 | Tema | Decisión |

@@ -29,7 +29,7 @@ test("muestra lo visitado y lo anotado, y filtra", async ({ page, account }) => 
 
   await page.getByRole("button", { name: "Visitados" }).click();
   await expect(count(page)).toHaveText("1 lugar");
-  await page.getByRole("button", { name: "Pendientes" }).click();
+  await page.getByRole("button", { name: "Sin visitar" }).click();
   await expect(count(page)).toHaveText("71 lugares");
   await page.getByRole("button", { name: "Aterrizaje" }).click();
   await expect(count(page)).toHaveText("17 lugares");
@@ -91,7 +91,7 @@ test("con el servidor dormido se ve el catálogo, sin afirmar qué falta visitar
   await expect(count(page)).toHaveText("72 lugares");
   await expect(page.locator("[aria-pressed].check")).toHaveCount(0);
   await expect(page.locator(".check:enabled")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pendientes" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Sin visitar" })).toBeDisabled();
   await expect(page.getByText("Despertando el servidor, puede tardar un minuto.")).toBeVisible();
 
   await page.unroute("**/api/**");

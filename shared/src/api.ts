@@ -42,8 +42,8 @@ export interface Campaign {
 export interface PlaceRecord {
   placeId: string;
   visited: boolean;
-  /** «Nada pendiente»: lo decide el jugador. Opcional hasta que el front lo use. */
-  done?: boolean;
+  /** «Nada pendiente»: lo decide el jugador. */
+  done: boolean;
   notes: string;
   notesVersion: number;
 }

@@ -68,7 +68,7 @@ export function createCampaigns({ db, transaction }: Pick<Database, "db" | "tran
         };
         // Mismo texto: es un reintento de algo ya guardado, no un conflicto.
         if (current.notes === input.notes) {
-          return { placeId, visited: current.visited, done: current.done ?? false, notesVersion: current.notesVersion };
+          return { placeId, visited: current.visited, done: current.done, notesVersion: current.notesVersion };
         }
         if (current.notesVersion !== input.notesVersion) {
           throw new AppError(409, "notes_conflict", "Esta nota cambió en otro dispositivo.", { current });
