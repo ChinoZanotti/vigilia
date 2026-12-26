@@ -1,8 +1,9 @@
 import { createApp } from "./app.ts";
 import { readEnv } from "./env.ts";
+import { registerProbe } from "./probe.ts";
 
-const { HOST, PORT } = readEnv(process.env);
-const server = createApp().listen(PORT, HOST, (error) => {
+const { HOST, PORT, PROBE } = readEnv(process.env);
+const server = createApp(PROBE ? registerProbe : undefined).listen(PORT, HOST, (error) => {
   if (error) throw error;
   console.log(JSON.stringify({ level: "info", message: "API lista", port: PORT }));
 });

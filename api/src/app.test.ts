@@ -2,6 +2,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { readEnv } from "./env.ts";
+import { registerProbe } from "./probe.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -69,9 +70,42 @@ describe("API", () => {
   });
 });
 
+describe("rutas de la prueba técnica", () => {
+  it("no existen si no se activan", async () => {
+    expect((await request(createApp()).get("/api/probe/ip")).status).toBe(404);
+  });
+
+  it("redirigen con una cookie segura y dicen si volvió, sin mostrar su valor", async () => {
+    const app = createApp(registerProbe);
+    const res = await request(app).get("/api/probe/redirect");
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe("/?probe=ok");
+    expect(res.headers["set-cookie"]?.[0]).toMatch(/^__Host-probe=1; .*Path=\/; .*HttpOnly; Secure; SameSite=Lax$/);
+    const echo = await request(app).put("/api/probe/echo").set("Cookie", "__Host-probe=1").send({ a: 1 });
+    expect(echo.body).toMatchObject({ method: "PUT", body: { a: 1 }, cookie: true });
+  });
+});
+
+describe("medición de saltos", () => {
+  it("coincide con lo que Express toma como IP para cada cantidad de saltos", async () => {
+    for (const n of [0, 1, 2]) {
+      const app = createApp((a) => {
+        a.set("trust proxy", n);
+        a.get("/api/ip", (req, res) => {
+          res.json(req.ip);
+        });
+        registerProbe(a);
+      });
+      const headers = { "X-Forwarded-For": "203.0.113.7, 198.51.100.2" };
+      const { hops } = (await request(app).get("/api/probe/ip").set(headers)).body;
+      expect((await request(app).get("/api/ip").set(headers)).body).toBe(hops[n]);
+    }
+  });
+});
+
 describe("variables de entorno", () => {
   it("usa valores por defecto y rechaza los inválidos sin mostrarlos", () => {
-    expect(readEnv({})).toEqual({ HOST: "127.0.0.1", PORT: 3000 });
+    expect(readEnv({})).toEqual({ HOST: "127.0.0.1", PORT: 3000, PROBE: false });
     expect(() => readEnv({ PORT: "abc-privado" })).toThrow(/^Variables de entorno inválidas: PORT$/);
   });
 });
