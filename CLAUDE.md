@@ -10,7 +10,7 @@ App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la m
 
 ### 1. Registro de planetas (actual)
 - Sirve para recordar **qué lugares ya se visitaron**, buscar por lugar o sistema, y guardar notas por lugar.
-- Lo único que marca el jugador es "visitado": usó ese lugar del mapa e hizo lo que pedía al menos una vez. No hay marcas de "volver" ni de "aterricé": el usuario las descartó.
+- El jugador marca "visitado": usó ese lugar del mapa e hizo lo que pedía al menos una vez. Sobre un visitado puede marcar además "nada pendiente": ya no le queda nada que hacer ahí. La app nunca la pone ni la sugiere, y siempre se puede quitar (aprobada el 26/12/2026; falta la pantalla). No hay marcas de "volver" ni de "aterricé": el usuario las descartó.
 - Un usuario tiene varias campañas; cada una lleva su propio registro. Reiniciar el juego es crear otra campaña.
 - El catálogo sale del libro oficial de Mapas de sistemas: **21 sistemas (páginas 2 a 22), 72 lugares, 18 con aterrizaje**. Está transcripto en `reglamento/datos/mapas.json`.
 - Que un lugar admita aterrizaje es un dato fijo del mapa (símbolo de la nave entre paréntesis), no algo que marque el jugador.

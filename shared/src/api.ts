@@ -15,7 +15,10 @@ const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u;
 const oneLine = (value: string) => value.replace(INVISIBLE, "").replace(/\s+/g, " ");
 
 export const campaignInput = z.strictObject({ name: text.overwrite(oneLine).trim().regex(VISIBLE).max(LIMITS.campaignName) });
-export const visitedInput = z.strictObject({ visited: z.boolean() });
+/** `done` es «nada pendiente» y exige visitado. Sin `done`, se conserva lo que había. */
+export const visitedInput = z
+  .strictObject({ visited: z.boolean(), done: z.boolean().optional() })
+  .refine(({ visited, done }) => visited || done !== true);
 export const notesInput = z.strictObject({
   notes: text.max(LIMITS.notes),
   /** La versión sobre la que se escribió. 0 si el lugar no tenía nota. */
@@ -39,6 +42,8 @@ export interface Campaign {
 export interface PlaceRecord {
   placeId: string;
   visited: boolean;
+  /** «Nada pendiente»: lo decide el jugador. Opcional hasta que el front lo use. */
+  done?: boolean;
   notes: string;
   notesVersion: number;
 }

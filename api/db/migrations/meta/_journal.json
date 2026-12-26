@@ -15,6 +15,13 @@
       "when": 1798291944424,
       "tag": "0001_campanas_y_registros",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798311360222,
+      "tag": "0002_nada_pendiente",
+      "breakpoints": true
     }
   ]
 }

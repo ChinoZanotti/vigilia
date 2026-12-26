@@ -47,6 +47,8 @@ export const placeRecords = pgTable(
     /** Id del catálogo, que es estático y no está en la base. */
     placeId: text("place_id").notNull(),
     visited: boolean().notNull().default(false),
+    /** «Nada pendiente». Solo vale con visited: la API lo asegura al escribir y al leer. */
+    done: boolean().notNull().default(false),
     notes: text().notNull().default(""),
     notesVersion: integer("notes_version").notNull().default(0),
     updatedAt: instant("updated_at").notNull().defaultNow(),

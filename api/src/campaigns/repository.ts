@@ -1,4 +1,4 @@
-import type { Campaign, PlaceRecord, SavedRecord } from "@vigilia/shared/api";
+import type { Campaign, PlaceRecord, SavedRecord, VisitedInput } from "@vigilia/shared/api";
 import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { campaigns, placeRecords, users } from "../db/schema.ts";
@@ -17,6 +17,8 @@ const campaignColumns = {
 const savedColumns = {
   placeId: placeRecords.placeId,
   visited: placeRecords.visited,
+  // Una versión anterior de la API puede desmarcar visitado sin tocar done.
+  done: sql<boolean>`(${placeRecords}.visited AND ${placeRecords}.done)`,
   notesVersion: placeRecords.notesVersion,
 };
 const recordColumns = { ...savedColumns, notes: placeRecords.notes };
@@ -116,14 +118,23 @@ export async function saveRecord(
   tx: Db,
   campaignId: string,
   placeId: string,
-  change: { visited: boolean } | { notes: string; notesVersion: number },
+  change: VisitedInput | { notes: string; notesVersion: number },
 ): Promise<SavedRecord> {
+  // En una sola escritura, sin leer antes: dos pedidos a la vez no pueden dejar done sin visitado.
+  const kept = sql<boolean>`(${placeRecords}.visited AND ${placeRecords}.done)`;
+  const [inserted, updated] =
+    "visited" in change
+      ? [
+          { visited: change.visited, done: change.done ?? false },
+          { visited: change.visited, done: change.visited ? (change.done ?? kept) : false },
+        ]
+      : [change, change];
   const [row] = await tx
     .insert(placeRecords)
-    .values({ campaignId, placeId, ...change })
+    .values({ campaignId, placeId, ...inserted })
     .onConflictDoUpdate({
       target: [placeRecords.campaignId, placeRecords.placeId],
-      set: { ...change, updatedAt: sql`now()` },
+      set: { ...updated, updatedAt: sql`now()` },
     })
     .returning(savedColumns);
   if (!row) throw new Error("No se guardó el registro");

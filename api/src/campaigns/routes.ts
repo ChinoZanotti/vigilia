@@ -40,8 +40,8 @@ export function campaignRoutes(campaigns: Campaigns): Router {
     res.json({ records: await campaigns.records(user(res), campaignId(req)) });
   });
   router.put("/:id/places/:placeId/visited", async (req, res) => {
-    const { visited } = body(visitedInput, req);
-    res.json(await campaigns.setVisited(user(res), campaignId(req), req.params.placeId, visited));
+    const input = body(visitedInput, req);
+    res.json(await campaigns.setVisited(user(res), campaignId(req), req.params.placeId, input));
   });
   router.put("/:id/places/:placeId/notes", async (req, res) => {
     const input = body(notesInput, req);
