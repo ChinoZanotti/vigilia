@@ -7,12 +7,12 @@ import "./styles/base.css";
 import "./styles/components.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { CatalogPage } from "./catalog/CatalogPage.tsx";
+import { App } from "./app/App.tsx";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Falta #root");
 createRoot(root).render(
   <StrictMode>
-    <CatalogPage />
+    <App />
   </StrictMode>,
 );

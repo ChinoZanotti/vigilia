@@ -1,0 +1,77 @@
+import "@fontsource/google-sans/latin-500.css";
+import type { LoginError } from "@vigilia/shared/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { Navigate, useSearchParams } from "react-router";
+import { request, RequestFailure } from "../api/client.ts";
+import { useOnline, useSlow } from "../api/status.ts";
+import symbol from "../assets/simbolo.svg";
+import { GoogleButton, type GoogleButtonState } from "../components/GoogleButton.tsx";
+import { Notice } from "../components/Notice.tsx";
+import { writeHint } from "../session/hint.ts";
+import { useTitle } from "./Screen.tsx";
+
+const MESSAGES: Record<LoginError, string> = {
+  cancelado: "Cancelaste el ingreso.",
+  fallo: "No pudimos iniciar sesión. Probá de nuevo.",
+  espera: "Hiciste muchos intentos. Esperá un minuto.",
+};
+// Lo que venga en la dirección solo elige un texto de esta lista.
+const messageFor = (reason: string | null) =>
+  reason !== null && Object.hasOwn(MESSAGES, reason) ? MESSAGES[reason as LoginError] : null;
+
+export function AccessScreen() {
+  useTitle("Vigilia");
+  const [params] = useSearchParams();
+  const client = useQueryClient();
+  const online = useOnline();
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: ({ signal }) => request("/api/health", { signal }),
+    gcTime: 0,
+  });
+  const awake = health.isSuccess;
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: async ({ signal }) => {
+      await request("/api/me", { signal });
+      // Antes de navegar: el marco lee el indicio al montarse.
+      writeHint("yes");
+      return true;
+    },
+    enabled: awake,
+    gcTime: 0,
+  });
+  const signedOut = me.error instanceof RequestFailure && me.error.code === "unauthenticated";
+  useEffect(() => {
+    if (!signedOut) return;
+    writeHint(null);
+    // Quien entre después en esta pestaña puede ser otra persona.
+    client.removeQueries({ queryKey: ["campaigns"] });
+    client.removeQueries({ queryKey: ["records"] });
+  }, [signedOut, client]);
+  const slow = useSlow(online && health.isPending);
+
+  if (me.isSuccess) return <Navigate to="/" replace />;
+
+  let state: GoogleButtonState = "ready";
+  if (!online) state = "offline";
+  else if (health.isPending) state = slow ? "waking" : "busy";
+  // Puede que ya haya sesión: ofrecer Google antes de saberlo haría entrar dos veces.
+  else if (me.isPending) state = "busy";
+  const down = online && health.isError;
+  const message = down ? "El servidor no responde." : messageFor(params.get("error"));
+  return (
+    <main className="access">
+      <div className="brand">
+        <img src={symbol} alt="" width={120} height={120} />
+        <h1 tabIndex={-1}>Vigilia</h1>
+        <p>Marcá lo que visitaste y guardá tus notas.</p>
+      </div>
+      <Notice kind={message ? "error" : null} text={message ?? undefined} {...(down && { onAction: () => void health.refetch() })} />
+      {!down && <GoogleButton state={state} onClick={() => writeHint("pending")} />}
+      <p className="hint">Si no te deja entrar, abrí Vigilia en el navegador del teléfono.</p>
+      <p className="hint">App no oficial. No afiliada a Awaken Realms</p>
+    </main>
+  );
+}

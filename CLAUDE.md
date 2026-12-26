@@ -2,7 +2,7 @@
 
 App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la mesa, desde el celular, con una mano. Interfaz en español con voseo.
 
-**Estado:** catálogo, login con Google, sesiones y API de campañas listos; faltan las pantallas. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
+**Estado:** catálogo, login con Google, sesiones y API de campañas listos. De las pantallas están Acceso, Planetas y Sistemas, solo para consultar; faltan marcar, Ajustes y notas. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
 
 **Tareas:** `tareas.md` (local, fuera de git) tiene las fases y sus controles. Leelo al empezar y marcá lo que quede terminado y comprobado. No pases de fase con un control pendiente.
 
@@ -77,6 +77,7 @@ npm run tokens      regenera tokens.css desde web/design/tokens.json
 
 - La API corre TypeScript directo en Node 24, sin compilar: solo sintaxis que se pueda borrar (sin `enum` ni propiedades en el constructor) e imports con extensión `.ts`.
 - Las pruebas y `npm run dev` usan un Postgres propio en `.local/` con los programas de PostgreSQL 18 instalados (`PG_BIN` si no están en el PATH). Las pruebas se conectan con el rol limitado.
+- Las de navegador usan otro Postgres, en `.local/postgres-e2e`, y crean la sesión en esa base con el código de la API (`e2e/fixtures.ts`). No hay ninguna entrada alternativa al login. Pueden correr a la vez que `npm test`.
 - Si `npm install -w` falla con un error interno, agregá `--package-lock-only` y después corré `npm install`.
 - TypeScript queda en 6.0 hasta que `typescript-eslint` admita la 7.
 - `.npmrc` impide instalar versiones de menos de 14 días y que los paquetes ejecuten scripts al instalarse.

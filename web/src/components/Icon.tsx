@@ -1,8 +1,17 @@
 // Trazos del componente Icon del sistema de diseño. Se agregan a medida que se usan.
 const paths = {
   search: "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16 16l4.5 4.5",
+  check: "M5 12.5l4.5 4.5L19 7.5",
   close: "M6 6l12 12M18 6L6 18",
+  next: "M9 5l7 7l-7 7",
+  planet: "M12 6a6 6 0 1 0 0 12a6 6 0 0 0 0-12zM6.5 14.5C3 17 2 18.5 3 19.5c1.5 1 7-1 11.5-4.5S22 7 21 5.5c-.7-1-2.5-.5-4.5.8",
+  system:
+    "M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5zM12 3a9 9 0 1 0 9 9M19 3.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3z",
   landing: "M12 3v10M8 9l4 4l4-4M4 17c5-2 11-2 16 0M6 21h12",
+  note: "M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 16.5h5",
+  warning: "M12 4l9 16H3zM12 10v4M12 17v.5",
+  offline: "M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19v.5M4 4l16 16",
+  spinner: "M12 3a9 9 0 1 0 9 9",
 } as const;
 
 export type IconName = keyof typeof paths;
@@ -22,5 +31,13 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
     >
       <path d={paths[name]} />
     </svg>
+  );
+}
+
+export function Spinner({ size = 20 }: { size?: number }) {
+  return (
+    <span className="spin">
+      <Icon name="spinner" size={size} />
+    </span>
   );
 }
