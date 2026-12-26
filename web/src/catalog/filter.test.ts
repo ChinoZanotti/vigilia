@@ -20,6 +20,10 @@ it("combina aterrizaje con lo demás", () => {
   expect(ids({ landing: true, status: "visited", text: "gyf" })).toEqual([]);
 });
 
+it("lo recién marcado sigue en Pendientes hasta cambiar de filtro", () => {
+  expect(ids({ status: "pending", kept: new Set(["s03-1"]) })).toHaveLength(71);
+});
+
 it("sin conocer el registro no oculta nada ni cuenta", () => {
   expect(ids({ status: "visited" }, null)).toHaveLength(72);
   const [, toi] = systems;

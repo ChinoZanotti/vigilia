@@ -47,7 +47,7 @@ test("sin conexión no ofrece entrar", async ({ page, context }) => {
 test("con la sesión abierta, Acceso lleva a Planetas", async ({ page, account }) => {
   await page.goto("/acceso");
   await expect(page).toHaveURL("/");
-  await expect(page.getByText(`Campaña: ${account.campaign.name}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: `Campaña activa: ${account.campaign.name}` })).toBeVisible();
 });
 
 test("volver de Google sin entrar no se presenta como sesión vencida", async ({ page }) => {
@@ -95,7 +95,7 @@ test("con el almacenamiento bloqueado se puede entrar igual", async ({ page, acc
     };
   });
   await page.goto("/acceso");
-  await expect(page.getByText(`Campaña: ${account.campaign.name}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: `Campaña activa: ${account.campaign.name}` })).toBeVisible();
   await expect(page).toHaveURL("/");
 });
 

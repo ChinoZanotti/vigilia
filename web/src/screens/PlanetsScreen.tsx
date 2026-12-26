@@ -26,7 +26,7 @@ export function PlanetsScreen() {
           { id: "visited", label: "Visitados", disabled: !records },
         ]}
         value={records ? filters.status : "all"}
-        onChange={(status) => setFilters({ ...filters, status })}
+        onChange={(status) => setFilters({ ...filters, status, kept: NO_FILTERS.kept })}
         toggle={{ label: "Aterrizaje", pressed: filters.landing }}
         onToggle={() => setFilters({ ...filters, landing: !filters.landing })}
       />
@@ -44,7 +44,7 @@ export function PlanetsScreen() {
           <EmptyState
             icon="search"
             title="No hay lugares que coincidan"
-            actionLabel="Limpiar búsqueda"
+            actionLabel={filters.text.trim() ? "Limpiar búsqueda" : "Quitar filtros"}
             onAction={() => setFilters(NO_FILTERS)}
           />
         ))}
@@ -63,18 +63,24 @@ export function PlanetsScreen() {
               {system.places.map((place) => (
                 <PlanetRow
                   key={place.id}
+                  id={place.id}
                   code={place.code}
                   alias={place.alias}
                   landing={place.landing}
                   visited={records && isVisited(records, place.id)}
                   hasNote={Boolean(records?.get(place.id)?.notes)}
+                  disabled={!registry.canSave}
+                  onToggle={() => {
+                    if (!records) return;
+                    setFilters({ ...filters, kept: new Set([...filters.kept, place.id]) });
+                    registry.mark(place.id, !isVisited(records, place.id));
+                  }}
                 />
               ))}
             </ul>
           </section>
         );
       })}
-      <p className="meta">App no oficial. No afiliada a Awaken Realms</p>
     </Screen>
   );
 }

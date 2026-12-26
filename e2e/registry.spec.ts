@@ -1,13 +1,7 @@
 import type { Page } from "@playwright/test";
-import { expect, sleepApi, test } from "./fixtures.ts";
+import { expect, mark, open, row, sleepApi, test } from "./fixtures.ts";
 
-/** Entra como quien ya usó la app en este teléfono. */
-async function open(page: Page, path = "/") {
-  await page.addInitScript(() => localStorage.setItem("vigilia:sesion", "yes"));
-  await page.goto(path);
-}
 const count = (page: Page) => page.getByText(/^\d+ lugar(es)?$/);
-const row = (page: Page, name: string) => page.getByRole("listitem").filter({ hasText: name });
 
 test("busca un lugar y limpia la búsqueda", async ({ page, account }) => {
   expect(account.campaign.name).toBe("Campaña 1");
@@ -29,8 +23,8 @@ test("muestra lo visitado y lo anotado, y filtra", async ({ page, account }) => 
   await account.setVisited("s03-3");
   await account.setNotes("s03-1", "Volver con más energía");
   await open(page);
-  await expect(row(page, "Pelúcido").getByText("Visitado", { exact: true })).toBeAttached();
-  await expect(row(page, "Cuboide").getByText("No visitado", { exact: true })).toBeAttached();
+  await expect(mark(page, "Pelúcido")).toHaveAttribute("aria-pressed", "true");
+  await expect(mark(page, "Cuboide")).toHaveAttribute("aria-pressed", "false");
   await expect(row(page, "Cuboide").getByText("Con nota")).toBeVisible();
 
   await page.getByRole("button", { name: "Visitados" }).click();
@@ -69,6 +63,15 @@ test("desde Sistemas se llega al grupo, con el foco en su nombre y sin filtros",
   await expect(count(page)).toHaveText("72 lugares");
 });
 
+test("sin texto en la búsqueda, la salida es quitar los filtros", async ({ page, account }) => {
+  await account.setVisited("s03-1");
+  await open(page);
+  await page.getByRole("button", { name: "Visitados" }).click();
+  await page.getByRole("button", { name: "Aterrizaje" }).click();
+  await page.getByRole("button", { name: "Quitar filtros" }).click();
+  await expect(count(page)).toHaveText("72 lugares");
+});
+
 test("al volver atrás se conservan la búsqueda y la posición", async ({ page, account }) => {
   expect(account.campaign.visited).toBe(0);
   await open(page);
@@ -86,13 +89,14 @@ test("con el servidor dormido se ve el catálogo, sin afirmar qué falta visitar
   await sleepApi(page);
   await open(page);
   await expect(count(page)).toHaveText("72 lugares");
-  await expect(page.getByText("No visitado", { exact: true })).toHaveCount(0);
+  await expect(page.locator("[aria-pressed].check")).toHaveCount(0);
+  await expect(page.locator(".check:enabled")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pendientes" })).toBeDisabled();
   await expect(page.getByText("Despertando el servidor, puede tardar un minuto.")).toBeVisible();
 
   await page.unroute("**/api/**");
   await page.getByRole("button", { name: "Reintentar" }).click();
-  await expect(row(page, "Pelúcido").getByText("Visitado", { exact: true })).toBeAttached({ timeout: 2_000 });
+  await expect(mark(page, "Pelúcido")).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
   await expect(page.locator(".notice")).toHaveCount(0);
 });
 
@@ -109,10 +113,11 @@ test("una sesión vencida se avisa y permite volver a entrar", async ({ page, ac
 test("sin conexión se avisa y se sigue viendo lo cargado", async ({ page, context, account }) => {
   await account.setVisited("s03-3");
   await open(page);
-  await expect(row(page, "Pelúcido").getByText("Visitado", { exact: true })).toBeAttached();
+  await expect(mark(page, "Pelúcido")).toHaveAttribute("aria-pressed", "true");
   await context.setOffline(true);
-  await expect(page.getByText("Sin conexión.")).toBeVisible();
-  await expect(row(page, "Pelúcido").getByText("Visitado", { exact: true })).toBeAttached();
+  await expect(page.locator(".check:enabled")).toHaveCount(0);
+  await expect(page.getByText("Sin conexión. No podés marcar hasta que vuelva.")).toBeVisible();
+  await expect(mark(page, "Pelúcido")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("un límite de pedidos no se reintenta y se explica", async ({ page, account }) => {

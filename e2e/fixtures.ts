@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test as base, expect, type Page } from "@playwright/test";
-import type { Campaign } from "@vigilia/shared/api";
+import type { Campaign, PlaceRecord } from "@vigilia/shared/api";
 import { createSessions } from "../api/src/auth/sessions.ts";
 import { connect } from "../api/src/db/client.ts";
 import { createLogger } from "../api/src/log.ts";
@@ -12,6 +12,10 @@ interface Account {
   campaign: Campaign;
   setVisited: (placeId: string, visited?: boolean) => Promise<void>;
   setNotes: (placeId: string, notes: string) => Promise<void>;
+  addCampaign: (name: string) => Promise<Campaign>;
+  removeCampaign: (id: string) => Promise<void>;
+  /** Lo que quedó guardado de verdad. */
+  visited: (campaignId?: string) => Promise<string[]>;
   /** Como si la sesión hubiera vencido. */
   closeSession: () => Promise<void>;
 }
@@ -39,6 +43,15 @@ export const test = base.extend<{ account: Account }>({
       campaign,
       setVisited: (placeId, visited = true) => put(`${placeId}/visited`, { visited }),
       setNotes: (placeId, notes) => put(`${placeId}/notes`, { notes, notesVersion: 0 }),
+      addCampaign: async (name) =>
+        (await (await page.request.post("/api/campaigns", { data: { name }, headers: { Origin: ORIGIN } })).json()) as Campaign,
+      removeCampaign: async (id) => {
+        expect((await page.request.delete(`/api/campaigns/${id}`, { headers: { Origin: ORIGIN } })).status()).toBe(204);
+      },
+      visited: async (id = campaign.id) => {
+        const { records } = (await (await page.request.get(`/api/campaigns/${id}/records`)).json()) as { records: PlaceRecord[] };
+        return records.filter((record) => record.visited).map((record) => record.placeId);
+      },
       closeSession: () => sessions.close(token),
     });
     await database.close();
@@ -46,6 +59,15 @@ export const test = base.extend<{ account: Account }>({
 });
 
 export { expect };
+
+/** Entra como quien ya usó la app en este teléfono. */
+export async function open(page: Page, path = "/") {
+  await page.addInitScript(() => localStorage.setItem("vigilia:sesion", "yes"));
+  await page.goto(path);
+}
+export const row = (page: Page, name: string) => page.getByRole("listitem").filter({ hasText: name });
+export const mark = (page: Page, name: string) => row(page, name).locator(".check");
+export const toast = (page: Page) => page.locator(".toast");
 
 /** Render mientras la API despierta: contesta con una página suya. */
 export const sleepApi = (page: Page) =>

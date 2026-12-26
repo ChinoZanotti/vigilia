@@ -5,8 +5,14 @@
 }
 /* El encabezado y la barra inferior quedan fijos: lo que recibe el foco no puede quedar tapado. */
 html {
-  scroll-padding: calc(var(--size-target) + var(--space-6) + env(safe-area-inset-top)) 0
-    calc(var(--size-target) + var(--space-6) + env(safe-area-inset-bottom));
+  /* En rem: con letra grande el encabezado y el aviso ocupan más renglones. */
+  --above: calc(max(var(--size-target) + var(--space-6), 5rem) + env(safe-area-inset-top));
+  --below: calc(var(--size-target) + 2 * var(--space-6) + env(safe-area-inset-bottom));
+  --below-toast: calc(var(--below) + 5.5rem);
+  scroll-padding: var(--above) 0 var(--below);
+}
+html:has(.toast) {
+  scroll-padding-bottom: var(--below-toast);
 }
 body {
   margin: 0;
@@ -53,5 +59,5 @@ ul {
   gap: var(--space-3);
   max-width: var(--size-content-max);
   margin: 0 auto;
-  padding: var(--space-2) var(--space-4) calc(var(--size-target) + 2 * var(--space-6) + env(safe-area-inset-bottom));
+  padding: var(--space-2) var(--space-4) var(--below-toast);
 }

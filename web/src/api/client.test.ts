@@ -13,6 +13,16 @@ describe("pedidos a la API", () => {
     expect(await request("/api/health")).toEqual({ status: "ok" });
   });
 
+  it("manda el cuerpo en JSON y acepta una respuesta vacía", async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal("fetch", fetch);
+    expect(await request("/api/x", { method: "PUT", body: { visited: true } })).toBeUndefined();
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/x",
+      expect.objectContaining({ method: "PUT", body: '{"visited":true}', headers: { "Content-Type": "application/json" } }),
+    );
+  });
+
   it("conserva el código y el mensaje de la API", async () => {
     answer('{"error":{"code":"rate_limited","message":"Esperá.","requestId":"1"}}', 429, "application/json");
     expect(await failure()).toMatchObject({ code: "rate_limited", status: 429, message: "Esperá." });

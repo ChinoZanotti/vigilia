@@ -1,11 +1,9 @@
 import { systems } from "@vigilia/shared";
 import { useShell } from "../app/Shell.tsx";
-import { countVisited, NO_FILTERS } from "../catalog/filter.ts";
+import { countVisited, NO_FILTERS, TOTAL_PLACES } from "../catalog/filter.ts";
 import { ProgressBar } from "../components/ProgressBar.tsx";
 import { SystemCard } from "../components/SystemCard.tsx";
 import { Screen } from "./Screen.tsx";
-
-const TOTAL = systems.reduce((sum, system) => sum + system.places.length, 0);
 
 export function SystemsScreen() {
   const { registry, setFilters } = useShell();
@@ -13,7 +11,7 @@ export function SystemsScreen() {
   const visited = records && systems.reduce((sum, system) => sum + (countVisited(system, records) ?? 0), 0);
   return (
     <Screen title="Sistemas">
-      <ProgressBar value={visited} total={TOTAL} label="Visitados en la campaña" />
+      <ProgressBar value={visited} total={TOTAL_PLACES} label="Visitados en la campaña" />
       <ul className="cards">
         {systems.map((system) => (
           <SystemCard

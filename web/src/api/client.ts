@@ -24,16 +24,27 @@ function isApiError(data: unknown): data is ApiError {
   return typeof data === "object" && data !== null && "error" in data && typeof data.error === "object" && data.error !== null && "code" in data.error;
 }
 
-export async function request<T>(path: string, options: { signal?: AbortSignal } = {}): Promise<T> {
+interface RequestOptions {
+  method?: "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: object;
+  signal?: AbortSignal;
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const timeout = AbortSignal.timeout(TIMEOUT);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   let response: Response;
   try {
-    response = await fetch(path, { signal });
+    response = await fetch(path, {
+      signal,
+      ...(options.method && { method: options.method }),
+      ...(options.body && { body: JSON.stringify(options.body), headers: { "Content-Type": "application/json" } }),
+    });
   } catch (error) {
     if (options.signal?.aborted) throw error;
     throw asleep();
   }
+  if (response.status === 204) return undefined as T;
   // Mientras la API despierta, Render contesta con una página suya o con 502 y 503.
   const isJson = response.headers.get("content-type")?.includes("application/json") ?? false;
   if (!isJson || [502, 503, 504].includes(response.status)) throw asleep(response.status);
