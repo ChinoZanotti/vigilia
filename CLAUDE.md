@@ -2,7 +2,7 @@
 
 App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la mesa, desde el celular, con una mano. Interfaz en español con voseo.
 
-**Estado:** catálogo, login con Google, sesiones y API de campañas listos. De las pantallas están Acceso, Planetas y Sistemas, solo para consultar; faltan marcar, Ajustes y notas. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
+**Estado:** catálogo, login con Google, sesiones y API de campañas listos. De las pantallas están Acceso, Planetas (con marcar), Sistemas y Ajustes (campañas y cerrar sesión); faltan el detalle con notas, exportar, borrar la cuenta y Privacidad. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
 
 **Tareas:** `tareas.md` (local, fuera de git) tiene las fases y sus controles. Leelo al empezar y marcá lo que quede terminado y comprobado. No pases de fase con un control pendiente.
 

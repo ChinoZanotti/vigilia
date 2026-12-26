@@ -27,11 +27,13 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 ## Comportamiento
 - El catálogo se ve sin esperar a la API. Si está dormida: "Despertando el servidor, puede tardar un minuto", con reintento automático y manual. El botón de login consulta antes `/api/health`.
 - La campaña activa siempre está visible arriba. El primer ingreso crea "Campaña 1".
-- Borrar una campaña pide escribir su nombre, y siempre queda al menos una.
+- La campaña activa se recuerda en el teléfono (solo el id). Crear una la activa. Si se borra la activa, desde acá o desde otro dispositivo, se pasa a la más nueva y se avisa cuál es.
+- Borrar una campaña pide escribir su nombre, sin mirar mayúsculas ni espacios de más; los acentos cuentan. Siempre queda al menos una.
+- Cerrar sesión no pide confirmación. Espera a que terminen los guardados en curso; si falla, se avisa y la sesión sigue abierta. Las demás pestañas se vacían solas.
 - Nunca muestres "no visitado" antes de tener el dato: `visited: null` se ve punteado.
 - La fila marcada con el filtro Pendientes activo no desaparece hasta cambiar de filtro. Al volver de un lugar se conservan búsqueda, filtros y posición.
 - Para abrir Planetas sin esperar a la API se guarda en el teléfono un indicador de "hubo sesión", nunca un token.
-- Marcar "visitado" es inmediato y ofrece Deshacer. Desmarcar no borra la nota.
+- Marcar "visitado" es inmediato y ofrece Deshacer 6 segundos. Se guarda de a un pedido por lugar y queda lo último (`registry/saver.ts`); si falla, la marca vuelve atrás y lo pendiente queda en el `Notice` con Reintentar hasta resolverse. Sin conexión no se puede marcar. Desmarcar no borra la nota.
 - En la fase 8, Ajustes no muestra Exportar, Borrar mi cuenta ni Privacidad: se agregan cuando funcionen (fase 9).
 - Ante un 409, se muestran las dos versiones de la nota y elige el usuario.
 
@@ -45,6 +47,7 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 ## Accesibilidad
 - WCAG 2.2 AA. Áreas táctiles de 44 px como mínimo, foco visible y uso completo con teclado.
 - Elementos HTML nativos antes que ARIA. Etiqueta en todo botón de icono.
+- La letra va en `rem` y respeta el tamaño del navegador: probá cada pantalla también al 200%.
 - Los diálogos atrapan el foco, cierran con Escape y lo devuelven al cerrar.
 - Respetá `prefers-reduced-motion`.
 
@@ -53,5 +56,6 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 - Rutas con React Router (`web/src/app/App.tsx`). Los pedidos pasan por `web/src/api/client.ts`: decide qué es servidor dormido y nunca reintenta un 4xx.
 - Datos del servidor con TanStack Query; estado local con React. Sin store global hasta que haga falta.
 - Búsqueda y filtros en el cliente, sobre el catálogo local; ignoran mayúsculas, acentos, espacios, guiones y barras.
+- El front importa los topes desde `@vigilia/shared/limits`. De `@vigilia/shared/api` usa solo tipos: lo demás cargaría Zod.
 - Toda pantalla resuelve carga, vacío, error y sesión vencida.
 - **Nunca pierdas una nota:** se guarda con demora breve al escribir, se muestra el estado, y si falla el texto se conserva y se puede reintentar. El borrador queda en el teléfono según `seguridad.md`.

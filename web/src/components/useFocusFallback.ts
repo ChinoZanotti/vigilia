@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 
 /** Si el bloque desaparece con el foco adentro, lo pasa al título: si no, se perdería. */
-export function useFocusFallback() {
-  const ref = useRef<HTMLDivElement>(null);
+export function useFocusFallback<T extends HTMLElement = HTMLDivElement>() {
+  const ref = useRef<T>(null);
   useLayoutEffect(() => {
     const block = ref.current;
     return () => {

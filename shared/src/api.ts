@@ -1,14 +1,9 @@
 import { z } from "zod";
+import { LIMITS } from "./limits.ts";
+
+export { LIMITS };
 
 /** Reglas y formas que comparten el front y la API. */
-export const LIMITS = {
-  campaigns: 10,
-  campaignName: 40,
-  /** Caracteres por nota. */
-  notes: 5_000,
-  /** Bytes de todas las notas de un usuario. */
-  notesPerUser: 500_000,
-} as const;
 
 /**
  * Quita lo que no se ve y molesta: caracteres de control (Postgres rechaza el nulo y en JSON ocupan

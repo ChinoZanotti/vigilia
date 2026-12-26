@@ -1,10 +1,11 @@
 import { NavLink } from "react-router";
 import { Icon } from "./Icon.tsx";
 
-// Ajustes se suma en la parte 2 de la fase 8 y Tripulación, cuando exista.
+// Tripulación se suma cuando exista.
 const items = [
   { to: "/", icon: "planet", label: "Planetas" },
   { to: "/sistemas", icon: "system", label: "Sistemas" },
+  { to: "/ajustes", icon: "settings", label: "Ajustes" },
 ] as const;
 
 export function BottomNav() {

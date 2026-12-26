@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import { retryDelay, shouldRetry } from "../api/client.ts";
 import { AccessScreen } from "../screens/AccessScreen.tsx";
 import { NotFoundScreen } from "../screens/NotFoundScreen.tsx";
+import { SettingsScreen } from "../screens/SettingsScreen.tsx";
 import { PlanetsScreen } from "../screens/PlanetsScreen.tsx";
 import { SystemsScreen } from "../screens/SystemsScreen.tsx";
 import { Shell } from "./Shell.tsx";
@@ -39,6 +40,7 @@ const router = createBrowserRouter([
         children: [
           { path: "/", Component: PlanetsScreen },
           { path: "/sistemas", Component: SystemsScreen },
+          { path: "/ajustes", Component: SettingsScreen },
         ],
       },
       { path: "*", Component: NotFoundScreen },
