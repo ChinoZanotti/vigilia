@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { applyMark, createSaver, pendingFor, type Mark, type Target } from "./saver.ts";
+import { applyMark, createSaver, isSaved, pendingFor, type Mark, type Target } from "./saver.ts";
 
 const target: Target = { campaignId: "c", placeId: "p" };
 
@@ -126,4 +126,24 @@ it("recuerda que un pedido anterior pudo haberse guardado", async () => {
   calls[3]?.reject(limit);
   await settle();
   expect(onFailed).toHaveBeenLastCalledWith(target, "reopened", limit, false);
+});
+
+it("lo que falló pero al releer está guardado no se vuelve a mandar", async () => {
+  const { saver, calls, settle } = setup();
+  saver.set(target, "done");
+  saver.set({ ...target, placeId: "q" }, "visited");
+  calls.forEach((call) => call.reject(new Error("sin red")));
+  await settle();
+  saver.forget(({ placeId, mark }) => isSaved(placeId === "p" ? { visited: true, done: true } : undefined, mark));
+  expect(saver.failed().map(({ placeId }) => placeId)).toEqual(["q"]);
+  saver.retry();
+  expect(calls.slice(2).map((call) => call.target.placeId)).toEqual(["q"]);
+});
+
+it("reconoce si lo guardado es lo pedido", () => {
+  expect(isSaved(undefined, "unvisited")).toBe(true);
+  expect(isSaved(undefined, "visited")).toBe(false);
+  expect(isSaved({ visited: true, done: true }, "visited")).toBe(true);
+  expect(isSaved({ visited: true, done: true }, "reopened")).toBe(false);
+  expect(isSaved({ visited: true, done: false }, "done")).toBe(false);
 });

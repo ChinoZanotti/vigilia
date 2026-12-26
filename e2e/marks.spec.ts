@@ -274,3 +274,26 @@ test("con la letra al doble y un nombre largo, el aviso no tapa la fila enfocada
     expect(shown).toBeGreaterThanOrEqual(44);
   }
 });
+
+test("Reintentar no reenvía lo que sí se había guardado", async ({ page, account }) => {
+  const sent: string[] = [];
+  await page.route(SAVES, async (route) => {
+    sent.push(route.request().url());
+    if (!route.request().url().includes("s03-3")) return failure(route, 429, "rate_limited");
+    await route.fetch();
+    await route.fulfill({ status: 200, contentType: "application/json", body: '{"placeId":' });
+  });
+  await open(page);
+  await mark(page, "Pelúcido").click();
+  await expect(toast(page)).toContainText("No se pudo guardar");
+  await expect(mark(page, "Pelúcido")).toHaveAttribute("aria-pressed", "true");
+  // Otro dispositivo la quita, y después falla otro lugar.
+  await account.setVisited("s03-3", false);
+  await mark(page, "Cuboide").click();
+  await expect(toast(page)).toContainText("No se pudo guardar TOI-2 «Cuboide».");
+  await page.unroute(SAVES);
+  await page.locator(".notice").getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.locator(".notice")).toHaveCount(0);
+  await expect.poll(account.visited).toEqual(["s03-1"]);
+  expect(sent).toHaveLength(2);
+});

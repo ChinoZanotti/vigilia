@@ -14,7 +14,7 @@ import { phoneDrafts } from "./drafts.ts";
 import { knownCampaigns, rememberCampaigns } from "./known.ts";
 import { placeName } from "./names.ts";
 import { createNotes, entryOf, isConfirmed, type NoteEntry, type Resolution } from "./notes.ts";
-import { applyMark, bodyOf, createSaver, pendingFor, type Failed, type Mark, type Target } from "./saver.ts";
+import { applyMark, bodyOf, createSaver, isSaved, pendingFor, type Failed, type Mark, type Target } from "./saver.ts";
 
 /** Leer los registros tiene un tope de 60 por hora: lo leído vale unos minutos. */
 const FRESH = 5 * 60_000;
@@ -213,6 +213,7 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
   const signIn = () => void navigate("/acceso");
   const online = useOnline();
   const activeId = useSyncExternalStore(subscribeActiveId, getActiveId);
+  const { saver, change, retry: retryMarks, pending, failed } = useMarks(client, notify, signIn);
   const campaigns = useQuery({
     queryKey: CAMPAIGNS,
     queryFn: async ({ signal }) => {
@@ -235,12 +236,14 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
   const campaignId = campaign?.id;
   const records = useQuery({
     queryKey: recordsKey(campaignId),
-    queryFn: async ({ signal }) =>
-      (await request<{ records: PlaceRecord[] }>(`/api/campaigns/${campaignId ?? ""}/records`, { signal })).records,
+    queryFn: async ({ signal }) => {
+      const { records: list } = await request<{ records: PlaceRecord[] }>(`/api/campaigns/${campaignId ?? ""}/records`, { signal });
+      saver.forget((failure) => failure.campaignId === campaignId && isSaved(list.find((record) => record.placeId === failure.placeId), failure.mark));
+      return list;
+    },
     enabled: campaign !== null,
     staleTime: FRESH,
   });
-  const { change, retry: retryMarks, pending, failed } = useMarks(client, notify, signIn);
 
   const { notes, entries, confirmed } = useNotes(client);
   const here = useMatch("/lugares/:placeId")?.params.placeId;
@@ -288,12 +291,7 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
   }, [notes, owned, canSave]);
 
   // Si al releer resulta que sí se había guardado, no hay nada que reintentar.
-  const unsaved = failed.filter(({ campaignId: id, placeId, mark }) => {
-    if (id !== campaignId || !byPlace) return true;
-    const now = byPlace.get(placeId);
-    const wanted = applyMark(now, mark);
-    return (now?.visited ?? false) !== wanted.visited || (now?.done ?? false) !== wanted.done;
-  });
+  const unsaved = failed.filter(({ campaignId: id, placeId, mark }) => id !== campaignId || !byPlace || !isSaved(byPlace.get(placeId), mark));
 
   const reload = () => {
     // Se cancela lo que esté esperando: si no, el botón no haría nada hasta el próximo reintento.
