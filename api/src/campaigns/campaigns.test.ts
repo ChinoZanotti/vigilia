@@ -282,7 +282,7 @@ describe("lo ajeno", () => {
   it("si la cuenta se borró, responde como sin sesión y no como una falla", async () => {
     const gone = "00000000-0000-4000-8000-000000000000";
     const { app: stale } = testApp({
-      sessions: { ...sessions, find: () => Promise.resolve(gone) },
+      sessions: { ...sessions, find: () => Promise.resolve({ userId: gone, person: "p" }) },
       campaigns: createCampaigns(database),
     });
     const res = await request(stale).post("/api/campaigns").set("Origin", ORIGIN).set("Cookie", `__Host-session=${"a".repeat(43)}`).send({ name: "x" });

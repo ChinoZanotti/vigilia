@@ -22,6 +22,7 @@ paths:
 - `sessions`: token_hash, user_id, created_at, last_used_at, expires_at
 - `campaigns`: id, user_id, name, created_at, updated_at
 - `place_records`: campaign_id, place_id, visited, done, notes, notes_version, updated_at. Clave primaria (campaign_id, place_id)
+- `daily_usage`: day, bytes. Consumo de todos juntos, sin datos de usuarios
 
 Ids públicos en UUID. Claves foráneas con borrado en cascada. Fechas en `timestamptz`. Índices en las claves foráneas.
 Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no borra la nota.

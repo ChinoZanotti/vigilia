@@ -45,7 +45,7 @@ function PlaceDetail({ place, system }: NonNullable<ReturnType<typeof findPlace>
       >
         {visited && <Icon name="check" size={18} />}
         {visited === null
-          ? note.status === "unavailable"
+          ? registry.loadFailed
             ? "Estado no disponible"
             : "Cargando estado…"
           : visited

@@ -2,6 +2,7 @@ import type { DestinationStream } from "pino";
 import { createApp, type AppOptions } from "../app.ts";
 import type { Sessions } from "../auth/sessions.ts";
 import { createCampaigns } from "../campaigns/service.ts";
+import { createUsage } from "../http/usage.ts";
 import { createLogger } from "../log.ts";
 
 export const ORIGIN = "https://front.example";
@@ -18,9 +19,11 @@ const noSessions: Sessions = {
 export function testApp(options: Partial<AppOptions> = {}) {
   const logs: string[] = [];
   const destination: DestinationStream = { write: (line) => void logs.push(line) };
+  const logger = createLogger(destination);
   const app = createApp({
     origin: ORIGIN,
-    logger: createLogger(destination),
+    logger,
+    usage: createUsage({ add: (_day, bytes) => Promise.resolve(bytes), logger }),
     sessions: noSessions,
     campaigns: createCampaigns({
       db: null as never,
@@ -38,5 +41,5 @@ export function testApp(options: Partial<AppOptions> = {}) {
 }
 
 /** Sesiones ficticias en las que cualquier cookie es del mismo usuario. */
-export const signedIn: Sessions = { ...noSessions, find: () => Promise.resolve("usuario-1") };
+export const signedIn: Sessions = { ...noSessions, find: () => Promise.resolve({ userId: "usuario-1", person: "persona-1" }) };
 export const SESSION = `__Host-session=${"a".repeat(43)}`;

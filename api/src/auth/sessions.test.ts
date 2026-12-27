@@ -22,9 +22,11 @@ const age = (column: "last_used_at" | "expires_at", interval: string) =>
 describe("sesiones", () => {
   it("reconoce al mismo usuario en cada ingreso y separa a los distintos", async () => {
     const a = await sessions.find(await sessions.open("sub-a", null));
-    expect(a).toMatch(/^[\da-f-]{36}$/);
-    expect(await sessions.find(await sessions.open("sub-a", null))).toBe(a);
-    expect(await sessions.find(await sessions.open("sub-b", null))).not.toBe(a);
+    expect(a?.userId).toMatch(/^[\da-f-]{36}$/);
+    expect(await sessions.find(await sessions.open("sub-a", null))).toEqual(a);
+    const b = await sessions.find(await sessions.open("sub-b", null));
+    expect(b?.userId).not.toBe(a?.userId);
+    expect(b?.person).not.toBe(a?.person);
     expect(await count("users")).toBe(2);
   });
 
@@ -82,6 +84,16 @@ describe("sesiones", () => {
     expect(await minutes()).toBe(0);
   });
 
+  it("para los límites, reconoce a quien borró la cuenta y volvió a entrar, sin dar su identificador", async () => {
+    const before = await sessions.find(await sessions.open("sub-a", null));
+    await sessions.deleteAccount(before?.userId ?? "");
+    const after = await sessions.find(await sessions.open("sub-a", null));
+    expect(after?.userId).not.toBe(before?.userId);
+    expect(after?.person).toBe(before?.person);
+    expect(after?.person).not.toContain("sub-a");
+    expect((await createSessions(database).find(await sessions.open("sub-a", null)))?.person).not.toBe(after?.person);
+  });
+
   it("rechaza tokens mal formados sin consultar la base", async () => {
     const offline = createSessions({ db: null as unknown as typeof db, transaction });
     for (const token of ["", "corto", "a".repeat(44), `${"a".repeat(42)}'`]) {
@@ -92,7 +104,7 @@ describe("sesiones", () => {
   it("soporta dos primeros ingresos simultáneos del mismo usuario", async () => {
     const tokens = await Promise.all([sessions.open("sub-a", null), sessions.open("sub-a", null)]);
     const ids = await Promise.all(tokens.map((token) => sessions.find(token)));
-    expect(ids[0]).toBe(ids[1]);
+    expect(ids[0]).toEqual(ids[1]);
     expect(await count("users")).toBe(1);
   });
 });

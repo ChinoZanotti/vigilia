@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { expect, open, sleepApi, test, toast } from "./fixtures.ts";
 
 const SAVES = "**/api/campaigns/*/places/*/notes";
@@ -109,6 +109,27 @@ test("borrar la cuenta borra también los borradores y vacía las otras pestaña
   await expect(page).toHaveURL("/acceso");
   await expect(other).toHaveURL("/acceso");
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+});
+
+test("con el tope de uso del día se explica, la nota queda en el teléfono y la cuenta se puede borrar", async ({ page, account }) => {
+  const message = "Vigilia llegó al tope de uso de hoy. Probá de nuevo en unas 5 horas.";
+  // Como la API: solo quedan afuera la lista de campañas y el borrado de la cuenta.
+  const block = (route: Route) => route.fulfill({ status: 429, json: { error: { code: "rate_limited", message, requestId: "1" } } });
+  await open(page, "/lugares/s03-3");
+  await note(page).fill("Nota del tope");
+  await page.route("**/api/campaigns/**", block);
+  await expect(page.locator(".notes")).toContainText(`${message} Tu texto queda en este teléfono.`);
+  expect(await page.evaluate(() => Object.values(localStorage).join())).toContain("Nota del tope");
+  await page.reload();
+  await expect(page.getByText(message).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Estado no disponible" })).toBeDisabled();
+  expect(await account.note("s03-3")).not.toBe("Nota del tope");
+
+  await page.goto("/ajustes");
+  await openSheet(page);
+  await sheet(page).getByRole("textbox").fill("borrar");
+  await confirm(page).click();
+  await expect(page).toHaveURL("/acceso");
 });
 
 test("si se perdió la respuesta, reintentar reconoce que ya se borró", async ({ page, account }) => {
