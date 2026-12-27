@@ -1,3 +1,4 @@
+import { abilities } from "@vigilia/shared";
 import type { AccountExport } from "@vigilia/shared/api";
 import { expect, it } from "vitest";
 import { toCsv } from "./csv.ts";
@@ -33,4 +34,27 @@ it.each(["=1+1", "- agua", "+1", "@SUM(A1)", " =1", "\t=1", "＝1"])("la planill
 
 it("no pierde un lugar que esta versión todavía no conoce", () => {
   expect(lines([record("s99-1", "Nueva")])).toEqual(['"Los martes";"2026-12-26";"";"";"s99-1";"sí";"no";"Nueva"']);
+});
+
+it("agrega la tripulación y las prioridades en tablas aparte", () => {
+  const csv = toCsv({
+    campaigns: [{ name: "Los martes", createdAt, records: [], crew: [{ abilityId: "h01", section: "science", rank: 2 }, { abilityId: "h99", section: "recon", rank: 1 }] }],
+    priorities: [{ abilityId: "h99", priority: "useful" }, { abilityId: "h01", priority: "wanted" }],
+  });
+  const [first] = abilities;
+  expect(csv.split("\r\n").slice(2)).toEqual([
+    "",
+    '"Campaña";"Creada";"Habilidad";"Sección";"Escalafón"',
+    `"Los martes";"2026-12-26";"${first?.name ?? ""}";"Ciencia";"2"`,
+    '"Los martes";"2026-12-26";"h99";"Reconocimiento";"1"',
+    "",
+    '"Habilidad";"Prioridad"',
+    `"${first?.name ?? ""}";"La busco"`,
+    '"h99";"Me sirve"',
+    "",
+  ]);
+});
+
+it("sin tripulación ni prioridades no agrega tablas vacías", () => {
+  expect(toCsv({ campaigns: [{ name: "Los martes", createdAt, records: [], crew: [] }], priorities: [] })).not.toContain("Habilidad");
 });

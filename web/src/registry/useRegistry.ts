@@ -34,6 +34,8 @@ export interface Registry {
   notice: { kind: NoticeKind; text?: string; action?: string } | null;
   /** Lo que hace el botón del aviso. */
   onNotice: () => void;
+  /** Vuelve a pedir lo que falta o quedó viejo. */
+  reload: () => void;
   /** La API respondió que no hay sesión. */
   signedOut: boolean;
   /** Hay conexión y sesión: se puede guardar. */
@@ -69,7 +71,7 @@ interface NoteView {
 }
 
 /** Se cumple apenas `done` da verdadero, mirando con cada aviso. */
-function until(sources: readonly ((notify: () => void) => () => void)[], done: () => boolean): Promise<void> {
+export function until(sources: readonly ((notify: () => void) => () => void)[], done: () => boolean): Promise<void> {
   return new Promise((resolve) => {
     let stops: (() => void)[] = [];
     const check = () => {
@@ -82,7 +84,7 @@ function until(sources: readonly ((notify: () => void) => () => void)[], done: (
   });
 }
 
-const hasCode = (error: unknown, code: string) => error instanceof RequestFailure && error.code === code;
+export const hasCode = (error: unknown, code: string) => error instanceof RequestFailure && error.code === code;
 
 /**
  * Cambia lo guardado en memoria sin que lo pise una lectura que salió antes. Si había una en curso o
@@ -407,6 +409,7 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
     signedOut,
     canSave,
     onNotice,
+    reload,
     saving: pending.size > 0 || savingNotes,
     noteOf,
     hasNote: (placeId) => (entryOf(entries, target(placeId))?.text ?? savedNote(placeId)?.notes ?? "") !== "",

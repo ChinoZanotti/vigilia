@@ -5,7 +5,7 @@ interface FilterChipsProps<Id extends string> {
   value: Id;
   onChange: (id: Id) => void;
   /** Filtro aparte, que se combina con cualquiera de los otros. */
-  toggle: { label: string; pressed: boolean };
+  toggle: { label: string; pressed: boolean; disabled?: boolean };
   onToggle: () => void;
 }
 
@@ -24,7 +24,7 @@ export function FilterChips<Id extends string>({ label, options, value, onChange
           {option.label}
         </button>
       ))}
-      <button type="button" className="chip" aria-pressed={toggle.pressed} onClick={onToggle}>
+      <button type="button" className="chip" disabled={toggle.disabled} aria-pressed={toggle.pressed} onClick={onToggle}>
         {toggle.label}
       </button>
     </div>

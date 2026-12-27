@@ -132,7 +132,7 @@ test("si falla, ofrece reintentar ahí y desde las otras pantallas", async ({ pa
   await page.unroute(SAVES);
   await notice.getByRole("button", { name: "Reintentar" }).click();
   await expect(notice).toHaveCount(0);
-  expect(await account.note("s03-3")).toBe("Hola");
+  await expect.poll(() => account.note("s03-3")).toBe("Hola");
 });
 
 test("explica cuando no queda espacio para más notas", async ({ page, account }) => {

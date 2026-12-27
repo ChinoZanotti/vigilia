@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { setActiveId } from "../registry/active.ts";
 import { forgetCampaigns } from "../registry/known.ts";
@@ -7,6 +7,11 @@ import { writeHint } from "./hint.ts";
 /** Lo que Acceso tiene que contar al llegar. */
 export interface AccessState {
   deleted?: boolean;
+}
+
+/** Vacía lo que quedó en memoria: quien entre después en esta pestaña puede ser otra persona. */
+export function forgetData(client: QueryClient): void {
+  for (const key of ["campaigns", "records", "crew", "priorities"]) client.removeQueries({ queryKey: [key] });
 }
 
 /**
@@ -23,7 +28,6 @@ export function useLeave() {
     setActiveId(null);
     forgetCampaigns();
     await navigate("/acceso", { replace: true, state });
-    client.removeQueries({ queryKey: ["campaigns"] });
-    client.removeQueries({ queryKey: ["records"] });
+    forgetData(client);
   };
 }

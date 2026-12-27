@@ -1,6 +1,7 @@
 import { SECTIONS } from "@vigilia/shared";
 import { SECTION_NAMES, type Counts } from "../crew/text.ts";
 import { SectionIcon } from "./SectionIcon.tsx";
+import { Unknown } from "./Unknown.tsx";
 
 /** Siempre las cuatro y en el mismo orden. Solo cuenta: nunca dice «falta» ni «sobra». */
 export function SectionCounts({ counts, label }: { counts: Counts; label: string }) {
@@ -15,12 +16,7 @@ export function SectionCounts({ counts, label }: { counts: Counts; label: string
               {SECTION_NAMES[section]}
             </dt>
             <dd>
-              {count ?? (
-                <>
-                  <span aria-hidden="true">—</span>
-                  <span className="sr-only">Cargando</span>
-                </>
-              )}
+              {count ?? <Unknown />}
             </dd>
           </div>
         );

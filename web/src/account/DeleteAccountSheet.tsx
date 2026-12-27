@@ -31,7 +31,7 @@ export function DeleteAccountSheet(props: DeleteAccountSheetProps) {
   return (
     <Sheet
       title="Borrar mi cuenta"
-      text={`${what}, con lo que visitaste y tus notas${unsaved ? ", también las que no se guardaron" : ""}, y se cierra la sesión en todos tus dispositivos. No se puede deshacer.`}
+      text={`${what}, con lo que visitaste, tu tripulación, tus prioridades y tus notas${unsaved ? ", también las que no se guardaron" : ""}, y se cierra la sesión en todos tus dispositivos. No se puede deshacer.`}
       danger
       busy={busy}
       error={error ?? exportError}

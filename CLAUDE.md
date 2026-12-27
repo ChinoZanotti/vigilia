@@ -2,7 +2,7 @@
 
 App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la mesa, desde el celular, con una mano. Interfaz en español con voseo.
 
-**Estado:** catálogo, login con Google, sesiones y API de campañas listos. Las pantallas están completas: Acceso, Planetas, Lugar (con notas), Sistemas, Ajustes (con exportar y borrar la cuenta) y Privacidad. En ensayo, antes de abrir al público. El registro de planetas está publicado; el de tripulación está en desarrollo, en paralelo con el ensayo.
+**Estado:** catálogo, login con Google, sesiones y API de campañas listos. Las pantallas están completas: Acceso, Planetas, Lugar (con notas), Sistemas, Ajustes (con exportar y borrar la cuenta), Tripulación (con Salieron Reclutas y Habilidades) y Privacidad. En ensayo, antes de abrir al público: la tripulación se prueba en la misma partida.
 
 **Tareas:** `tareas.md` (local, fuera de git) tiene las fases y sus controles. Leelo al empezar y marcá lo que quede terminado y comprobado. No pases de fase con un control pendiente, salvo la 11, que el usuario autorizó en paralelo con la 10.
 
@@ -17,7 +17,7 @@ App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la m
 - **Los códigos se repiten** (`Mu Librae A`, `Kelu-8`, `K3-569`, `Beta Tarsoni`). Nunca uses el código como identificador: cada lugar tiene un id propio y estable. Mostrá el nombre completo tal como figura en el mapa.
 - Hay planetas, lunas, cometas, cinturones, nubes, señales, estrellas y naves. En la interfaz la sección se llama "Planetas" y cada elemento, "lugar".
 
-### 2. Registro de tripulación (en desarrollo)
+### 2. Registro de tripulación (en ensayo)
 Plan aprobado el 27/12/2026; etapas en `tareas.md`.
 - Sirve para decidir **cuando salen Reclutas**: qué prioridad le puso el jugador a cada Habilidad y cuántos tripulantes la tienen en cada Sección.
 - De cada tripulante se guarda Habilidad, Sección y Escalafón (1 a 3). Sin nombre: el usuario lo descartó. Tampoco si descansa o murió: si se va, se quita.

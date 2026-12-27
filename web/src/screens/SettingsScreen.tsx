@@ -175,7 +175,7 @@ function RemoveSheet({ campaign, active, onRemove, onClose }: RemoveSheetProps) 
   return (
     <Sheet
       title={`Borrar «${campaign.name}»`}
-      text={`${identify(campaign, active)} Se borran sus lugares visitados y sus notas. No se puede deshacer.`}
+      text={`${identify(campaign, active)} Se borran sus lugares visitados, su tripulación y sus notas. No se puede deshacer.`}
       danger
       busy={busy}
       error={error}
