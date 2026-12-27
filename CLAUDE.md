@@ -2,7 +2,7 @@
 
 App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la mesa, desde el celular, con una mano. Interfaz en español con voseo.
 
-**Estado:** catálogo, login con Google, sesiones y API de campañas listos. Las pantallas están completas: Acceso, Planetas, Lugar (con notas), Sistemas, Ajustes (con exportar y borrar la cuenta) y Privacidad. Falta el ensayo previo a publicar. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
+**Estado:** catálogo, login con Google, sesiones y API de campañas listos. Las pantallas están completas: Acceso, Planetas, Lugar (con notas), Sistemas, Ajustes (con exportar y borrar la cuenta) y Privacidad. En ensayo, antes de abrir al público. Orden de trabajo: 1) registro de planetas; 2) registro de tripulación. No adelantes la segunda función sin que se pida.
 
 **Tareas:** `tareas.md` (local, fuera de git) tiene las fases y sus controles. Leelo al empezar y marcá lo que quede terminado y comprobado. No pases de fase con un control pendiente.
 
@@ -62,6 +62,8 @@ reglamento/  reglas y mapas del juego, solo consulta local
 Comprobado en Render el 26/12/2026: métodos, cuerpo, `Origin`, cookies, redirecciones y login con Google llegan intactos.
 
 El plan gratuito de Render duerme la API por inactividad. La primera carga tarda unos 13 segundos (medido) y puede llegar al minuto: el catálogo se ve igual y la interfaz lo explica. No agregues pings para mantenerla despierta.
+
+Render publica solo cuando la CI de `main` aprueba, y cada servicio mira sus propias carpetas. Si la CI falla al unir y el arreglo no toca `api/`, `web/` ni `shared/`, no se publica nada: hay que lanzar **Manual Deploy** en los dos.
 
 ## Comandos
 ```

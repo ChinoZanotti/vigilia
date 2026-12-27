@@ -34,8 +34,21 @@ interface RequestOptions {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const timeout = AbortSignal.timeout(TIMEOUT);
-  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  // A mano y no con AbortSignal.any: falta en iPhone anteriores a iOS 17.4 y ahí no andaría ningún pedido.
+  const controller = new AbortController();
+  const cancel = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) cancel();
+  options.signal?.addEventListener("abort", cancel);
+  const timer = setTimeout(() => controller.abort(), TIMEOUT);
+  try {
+    return await send<T>(path, options, controller.signal);
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener("abort", cancel);
+  }
+}
+
+async function send<T>(path: string, options: RequestOptions, signal: AbortSignal): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {

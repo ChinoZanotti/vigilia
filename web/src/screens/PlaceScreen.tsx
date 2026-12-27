@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { useShell } from "../app/Shell.tsx";
 import { isDone, isVisited } from "../catalog/filter.ts";
 import { Badge } from "../components/Badge.tsx";
+import { noCampaign } from "../components/CampaignSelector.tsx";
 import { ConflictDialog } from "../components/ConflictDialog.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { NotesField } from "../components/NotesField.tsx";
@@ -34,7 +35,7 @@ function PlaceDetail({ place, system }: NonNullable<ReturnType<typeof findPlace>
         {system.name} · Mapa, pág. {system.page}
         {place.landing && <Badge />}
       </p>
-      <p className="meta">{campaign ? `Campaña: ${campaign.name}` : "Cargando campaña…"}</p>
+      <p className="meta">{campaign ? `Campaña: ${campaign.name}` : noCampaign(registry.loadFailed)}</p>
       <button
         type="button"
         id={`visitado-${place.id}`}

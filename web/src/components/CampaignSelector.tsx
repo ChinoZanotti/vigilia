@@ -9,14 +9,18 @@ interface CampaignSelectorProps {
   /** null mientras no se conocen. */
   campaigns: readonly Campaign[] | null;
   active: Campaign | null;
+  /** No se pudieron cargar. */
+  failed: boolean;
   onSelect: (id: string) => void;
   onCreate: (name: string) => Promise<void>;
 }
 
+export const noCampaign = (failed: boolean) => (failed ? "Campaña sin cargar" : "Cargando campaña…");
+
 /** Campaña activa, siempre visible arriba. Renombrar y borrar están en Ajustes, lejos del toque apurado. */
-export function CampaignSelector({ campaigns, active, onSelect, onCreate }: CampaignSelectorProps) {
+export function CampaignSelector({ campaigns, active, failed, onSelect, onCreate }: CampaignSelectorProps) {
   const [open, setOpen] = useState<"list" | "create" | null>(null);
-  const label = active?.name ?? "Cargando campaña…";
+  const label = active?.name ?? noCampaign(failed);
   const close = () => setOpen(null);
   return (
     <>
