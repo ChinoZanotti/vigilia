@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { PRIORITIES, SECTIONS, type Priority, type Section } from "./abilities.ts";
 import { LIMITS } from "./limits.ts";
 import { clean } from "./text.ts";
 
 export { LIMITS };
+export type { Priority, Section };
 
 /** Reglas y formas que comparten el front y la API. */
 
@@ -25,9 +27,28 @@ export const notesInput = z.strictObject({
   notesVersion: z.int().min(0).max(2_147_483_647),
 });
 
+const section = z.enum(SECTIONS);
+/** Escalafón. */
+const rank = z.literal([1, 2, 3]);
+export const crewInput = z.strictObject({
+  /** Lo crea el front al abrir la hoja, para poder reintentar sin duplicar. */
+  id: z.uuidv4(),
+  abilityId: z.string(),
+  section,
+  rank,
+});
+/** Solo lo que cambió, para no pisar el resto. */
+export const crewChange = z
+  .strictObject({ section: section.optional(), rank: rank.optional() })
+  .refine((change) => change.section !== undefined || change.rank !== undefined);
+/** null la deja sin marcar. */
+export const priorityInput = z.strictObject({ priority: z.enum(PRIORITIES).nullable() });
+
 export type CampaignInput = z.infer<typeof campaignInput>;
 export type VisitedInput = z.infer<typeof visitedInput>;
 export type NotesInput = z.infer<typeof notesInput>;
+export type CrewInput = z.infer<typeof crewInput>;
+export type CrewChange = z.infer<typeof crewChange>;
 
 export interface Campaign {
   id: string;
@@ -51,9 +72,30 @@ export interface PlaceRecord {
 /** Respuesta al guardar: sin el texto, que el front ya tiene y gastaría la cuota de salida. */
 export type SavedRecord = Omit<PlaceRecord, "notes">;
 
-/** Todo lo de una cuenta, para descargarlo. Solo los lugares visitados o con nota. */
+export interface CrewMember {
+  id: string;
+  abilityId: string;
+  section: Section;
+  /** Escalafón. */
+  rank: 1 | 2 | 3;
+}
+
+/** De la cuenta: vale para todas sus campañas. */
+export interface AbilityPriority {
+  abilityId: string;
+  priority: Priority;
+}
+
+/**
+ * Todo lo de una cuenta, para descargarlo. Solo los lugares visitados o con nota.
+ * Lo de tripulación es opcional porque el front se publica aparte y puede hablar con una API anterior.
+ */
 export interface AccountExport {
-  campaigns: (Pick<Campaign, "name" | "createdAt"> & { records: Omit<PlaceRecord, "notesVersion">[] })[];
+  campaigns: (Pick<Campaign, "name" | "createdAt"> & {
+    records: Omit<PlaceRecord, "notesVersion">[];
+    crew?: Omit<CrewMember, "id">[];
+  })[];
+  priorities?: AbilityPriority[];
 }
 
 /** Valores de `error` en /acceso cuando el login no termina bien. */
@@ -62,6 +104,7 @@ export type LoginError = "cancelado" | "espera" | "fallo";
 export type ErrorCode =
   | "bad_request"
   | "campaign_limit"
+  | "crew_limit"
   | "forbidden"
   | "internal"
   | "last_campaign"

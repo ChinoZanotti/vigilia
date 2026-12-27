@@ -12,14 +12,31 @@ interface SheetProps {
   confirm?: { label: string; busyLabel: string; disabled?: boolean; run: () => void };
   /** Acción destructiva: el foco empieza en Cancelar. */
   danger?: boolean;
+  /** Contenido largo: los botones quedan a la vista abajo y el foco empieza en el título, para no abrir el teclado. */
+  stickyActions?: boolean;
+  /** Acción aparte, antes de los botones. */
+  extra?: ReactNode;
   busy?: boolean;
   error?: string | null;
   onCancel: () => void;
 }
 
 /** Hoja modal. Se abre al montarse y, al desmontarse, devuelve el foco a donde estaba. */
-export function Sheet({ title, text, children, cancelLabel = "Cancelar", confirm, danger = false, busy = false, error, onCancel }: SheetProps) {
+export function Sheet({
+  title,
+  text,
+  children,
+  cancelLabel = "Cancelar",
+  confirm,
+  danger = false,
+  stickyActions = false,
+  extra,
+  busy = false,
+  error,
+  onCancel,
+}: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const id = useId();
   const slow = useSlow(busy);
@@ -28,6 +45,7 @@ export function Sheet({ title, text, children, cancelLabel = "Cancelar", confirm
     const element = dialog.current;
     element?.showModal();
     if (danger) cancel.current?.focus();
+    else if (stickyActions) heading.current?.focus();
     return () => {
       element?.close();
       // Lo que abrió la hoja puede haber desaparecido, como la fila de una campaña borrada.
@@ -35,7 +53,7 @@ export function Sheet({ title, text, children, cancelLabel = "Cancelar", confirm
         if (document.activeElement === document.body) document.querySelector("h1")?.focus({ preventScroll: true });
       });
     };
-  }, [danger]);
+  }, [danger, stickyActions]);
   return (
     <dialog
       ref={dialog}
@@ -58,7 +76,9 @@ export function Sheet({ title, text, children, cancelLabel = "Cancelar", confirm
           if (!busy && !confirm?.disabled) confirm?.run();
         }}
       >
-        <h2 id={`${id}-titulo`}>{title}</h2>
+        <h2 ref={heading} id={`${id}-titulo`} tabIndex={stickyActions ? -1 : undefined}>
+          {title}
+        </h2>
         {text && <p id={`${id}-texto`}>{text}</p>}
         {children}
         {error && (
@@ -68,7 +88,8 @@ export function Sheet({ title, text, children, cancelLabel = "Cancelar", confirm
           </p>
         )}
         <div role="status">{slow && <p className="hint">El servidor está despertando, puede tardar un minuto.</p>}</div>
-        <div className="actions">
+        {extra}
+        <div className={stickyActions ? "actions sticky" : "actions"}>
           <button ref={cancel} type="button" className="btn" disabled={busy} onClick={onCancel}>
             {cancelLabel}
           </button>

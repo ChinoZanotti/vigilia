@@ -1,5 +1,5 @@
 import type { AccountExport, Campaign, PlaceRecord, SavedRecord, VisitedInput } from "@vigilia/shared/api";
-import { and, asc, count, eq, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { campaigns, placeRecords, users } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
@@ -86,22 +86,33 @@ export async function listRecords(db: Db, userId: string, campaignId: string): P
   return rows.flatMap(({ record }) => record ?? []);
 }
 
-/** En una sola consulta, para que todo sea del mismo momento. */
-export async function exportCampaigns(db: Db, userId: string): Promise<AccountExport["campaigns"]> {
-  const { placeId, visited, done, notes } = recordColumns;
-  const rows = await db
-    .select({ id: campaigns.id, name: campaigns.name, createdAt: campaigns.createdAt, record: { placeId, visited, done, notes } })
-    .from(campaigns)
-    .leftJoin(placeRecords, and(eq(placeRecords.campaignId, campaigns.id), or(placeRecords.visited, ne(placeRecords.notes, ""))))
-    .where(eq(campaigns.userId, userId))
-    .orderBy(asc(campaigns.createdAt), asc(campaigns.id), asc(placeRecords.placeId));
-  const found = new Map<string, AccountExport["campaigns"][number]>();
-  for (const { id, name, createdAt, record } of rows) {
-    const campaign = found.get(id) ?? { name, createdAt: createdAt.toISOString(), records: [] };
-    if (record) campaign.records.push(record);
-    found.set(id, campaign);
-  }
-  return [...found.values()];
+/**
+ * En una sola sentencia, para que todo sea del mismo momento. Cada lista se arma en su propia subconsulta:
+ * unir lugares y tripulantes repetiría cada nota una vez por tripulante.
+ */
+export async function exportAccount(db: Db, userId: string): Promise<Required<AccountExport>> {
+  const { rows } = await db.execute<Required<AccountExport>>(sql`
+    SELECT
+      (SELECT coalesce(json_agg(json_build_object(
+          'name', c.name,
+          'createdAt', c.created_at,
+          'records', (SELECT coalesce(json_agg(json_build_object(
+              'placeId', r.place_id, 'visited', r.visited, 'done', r.visited AND r.done, 'notes', r.notes
+            ) ORDER BY r.place_id), '[]') FROM place_records r WHERE r.campaign_id = c.id AND (r.visited OR r.notes <> '')),
+          'crew', (SELECT coalesce(json_agg(json_build_object(
+              'abilityId', m.ability_id, 'section', m.section, 'rank', m.rank
+            ) ORDER BY m.created_at, m.id), '[]') FROM crew_members m WHERE m.campaign_id = c.id)
+        ) ORDER BY c.created_at, c.id), '[]') FROM campaigns c WHERE c.user_id = ${userId}) AS campaigns,
+      (SELECT coalesce(json_agg(json_build_object('abilityId', p.ability_id, 'priority', p.priority) ORDER BY p.ability_id), '[]')
+        FROM ability_priorities p WHERE p.user_id = ${userId}) AS priorities
+  `);
+  const [row] = rows;
+  if (!row) throw new Error("No se armó la exportación");
+  return {
+    // Postgres escribe la fecha con otro formato.
+    campaigns: row.campaigns.map((campaign) => ({ ...campaign, createdAt: new Date(campaign.createdAt).toISOString() })),
+    priorities: row.priorities,
+  };
 }
 
 const ofUser = (userId: string, campaignId: string, placeId: string) =>

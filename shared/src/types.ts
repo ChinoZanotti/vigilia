@@ -9,6 +9,14 @@ export interface Place {
   readonly landing: boolean;
 }
 
+/** Habilidad de un Tripulante. Sin su efecto, que es texto del juego. */
+export interface Ability {
+  readonly id: string;
+  readonly name: string;
+  /** Cargas iniciales que figuran en la carta. No son un máximo. */
+  readonly charges: number;
+}
+
 export interface System {
   readonly id: string;
   readonly name: string;

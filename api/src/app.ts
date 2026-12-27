@@ -6,6 +6,8 @@ import { registerGoogleLogin, type GoogleClient } from "./auth/google.ts";
 import { SESSION_DAYS, type Sessions } from "./auth/sessions.ts";
 import { campaignRoutes } from "./campaigns/routes.ts";
 import type { Campaigns } from "./campaigns/service.ts";
+import { crewRoutes } from "./crew/routes.ts";
+import type { Crew } from "./crew/service.ts";
 import { COOKIE_OPTIONS, readCookie } from "./http/cookies.ts";
 import { errorHandler, requestId, sendError } from "./http/errors.ts";
 import { checkOrigin, clientKey, limit } from "./http/protection.ts";
@@ -25,6 +27,7 @@ export interface AppOptions {
   logger: Logger;
   sessions: Sessions;
   campaigns: Campaigns;
+  crew: Crew;
   usage: Usage;
   google: GoogleClient;
   limits?: Partial<typeof LIMITS>;
@@ -33,7 +36,7 @@ export interface AppOptions {
 }
 
 export function createApp(options: AppOptions): Express {
-  const { origin, logger, sessions, campaigns, usage, google, register } = options;
+  const { origin, logger, sessions, campaigns, crew, usage, google, register } = options;
   const limits = { ...LIMITS, ...options.limits };
   const app = express();
   // Medido en Render entrando directo: con más saltos, la IP se podría falsificar.
@@ -115,6 +118,7 @@ export function createApp(options: AppOptions): Express {
     res.status(204).end();
   });
   app.use("/api/campaigns", campaignRoutes(campaigns));
+  app.use("/api", crewRoutes(crew));
   register?.(app);
 
   app.use((_req, res) => {
