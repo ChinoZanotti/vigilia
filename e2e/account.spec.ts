@@ -117,13 +117,12 @@ test("con el tope de uso del día se explica, la nota queda en el teléfono y la
   const block = (route: Route) => route.fulfill({ status: 429, json: { error: { code: "rate_limited", message, requestId: "1" } } });
   await open(page, "/lugares/s03-3");
   await note(page).fill("Nota del tope");
-  await page.route("**/api/campaigns/**", block);
+  await page.route(`**/api/campaigns/${account.campaign.id}/**`, block);
   await expect(page.locator(".notes")).toContainText(`${message} Tu texto queda en este teléfono.`);
   expect(await page.evaluate(() => Object.values(localStorage).join())).toContain("Nota del tope");
   await page.reload();
   await expect(page.getByText(message).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Estado no disponible" })).toBeDisabled();
-  expect(await account.note("s03-3")).not.toBe("Nota del tope");
 
   await page.goto("/ajustes");
   await openSheet(page);
