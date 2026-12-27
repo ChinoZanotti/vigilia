@@ -57,12 +57,15 @@ test("compara las cartas que salieron, recluta y deshace", async ({ page, accoun
   await expect(sheet(page)).toHaveCount(0);
 });
 
-test("la Sección hay que elegirla", async ({ page, account }) => {
+test("al reclutar hay que elegir la Sección y se entra en Escalafón 1", async ({ page, account }) => {
   expect(await account.crew()).toEqual([]);
   await compare(page, "Abnegado/a");
   await card(page, "Abnegado/a").getByRole("button", { name: /^Reclutar/ }).click();
   await expect(sheet(page).getByRole("button", { name: "Reclutar", exact: true })).toBeDisabled();
-  await expect(sheet(page).getByRole("button", { name: "1" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet(page).getByText("Escalafón")).toHaveCount(0);
+  await sheet(page).getByRole("button", { name: "Ciencia" }).click();
+  await sheet(page).getByRole("button", { name: "Reclutar", exact: true }).click();
+  await expect.poll(() => account.crew()).toMatchObject([{ section: "science", rank: 1 }]);
 });
 
 test("agrega, cambia y quita un tripulante, y cada cosa se deshace", async ({ page, account }) => {

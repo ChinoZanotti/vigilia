@@ -68,6 +68,7 @@ export function RecruitsScreen() {
         <MemberSheet
           title={`Reclutar: ${abilityName(open.abilityId)}`}
           confirmLabel="Reclutar"
+          recruit
           blocked={blocked}
           onSave={(data) => crewRegistry.add({ ...data, abilityId: open.abilityId }, true)}
           onClose={close}
