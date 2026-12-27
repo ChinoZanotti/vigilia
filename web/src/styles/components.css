@@ -343,12 +343,12 @@
   font: var(--text-caption);
   text-decoration: none;
 }
-.nav a[aria-current="page"] {
+.nav a[aria-current] {
   background: var(--surface-2);
   color: var(--text);
   font-weight: 600;
 }
-.nav a[aria-current="page"]::before {
+.nav a[aria-current]::before {
   position: absolute;
   top: 0;
   width: 32px;
@@ -611,6 +611,8 @@
 .notes textarea {
   width: 100%;
   min-height: 140px;
+  max-height: 50dvh;
+  field-sizing: content;
   padding: var(--space-3) var(--space-4);
   resize: vertical;
   border: var(--border-width) solid var(--border);

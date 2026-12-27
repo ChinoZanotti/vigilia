@@ -399,3 +399,16 @@ test("si no se puede escribir en el teléfono, no promete que quedó", async ({ 
   await note(page).fill("Hola");
   await expect(foot(page)).toHaveText("No se pudo guardar ni en este teléfono. No cierres la app.");
 });
+
+test("la caja crece con el texto, sin tapar la pantalla", async ({ page, account }) => {
+  await account.setNotes("s03-3", "Una línea");
+  await open(page, "/lugares/s03-3");
+  const box = page.getByRole("textbox", { name: "Tus notas" });
+  await expect(box).toHaveValue("Una línea");
+  const height = async () => (await box.boundingBox())?.height ?? 0;
+  const short = await height();
+  await box.fill("línea\n".repeat(10));
+  await expect.poll(height).toBeGreaterThan(short + 40);
+  await box.fill("línea\n".repeat(200));
+  await expect.poll(height).toBeCloseTo(422, 0);
+});

@@ -22,6 +22,23 @@ for (const [reason, text] of [
   });
 }
 
+test("si no se puede comprobar la sesión, dice por qué y se puede reintentar", async ({ page, account }) => {
+  const fail = (status: number, code: string, message: string) =>
+    page.route("**/api/me", (route) => route.fulfill({ status, json: { error: { code, message, requestId: "1" } } }));
+  await fail(429, "rate_limited", "Vigilia llegó al tope de uso de hoy.");
+  await page.goto("/acceso");
+  await expect(page.getByText("Marcá los lugares de ISS Vanguard que visitaste y guardá tus notas.")).toBeVisible();
+  await expect(page.getByText("Vigilia llegó al tope de uso de hoy.")).toBeVisible();
+  await expect(page.getByRole("link", { name: google })).toBeVisible();
+  await page.unroute("**/api/me");
+  await fail(400, "bad_request", "detalle");
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByText("No pudimos comprobar tu sesión.")).toBeVisible();
+  await page.unroute("**/api/me");
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByRole("button", { name: `Campaña activa: ${account.campaign.name}` })).toBeVisible();
+});
+
 test("no muestra texto que venga en la dirección", async ({ page }) => {
   await page.goto("/acceso?error=toString");
   await expect(page.getByRole("link", { name: google })).toBeVisible();

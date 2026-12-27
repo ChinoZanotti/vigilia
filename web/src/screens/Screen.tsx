@@ -32,6 +32,7 @@ export function Screen({ title, header, plain = false, children }: ScreenProps) 
             <CampaignSelector
               campaigns={registry.campaigns}
               active={registry.campaign}
+              failed={registry.loadFailed}
               onSelect={selectCampaign}
               onCreate={campaignActions.create}
             />

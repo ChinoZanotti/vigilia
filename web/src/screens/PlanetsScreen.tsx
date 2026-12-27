@@ -45,7 +45,7 @@ export function PlanetsScreen() {
             icon="search"
             title="No hay lugares que coincidan"
             actionLabel={filters.text.trim() ? "Limpiar búsqueda" : "Quitar filtros"}
-            onAction={() => setFilters(NO_FILTERS)}
+            onAction={() => setFilters(filters.text.trim() ? { ...filters, text: "" } : NO_FILTERS)}
           />
         ))}
       {results.map((system) => {

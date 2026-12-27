@@ -19,6 +19,46 @@ test("busca un lugar y limpia la búsqueda", async ({ page, account }) => {
   await expect(search).toBeFocused();
 });
 
+test("limpiar la búsqueda sin resultados conserva los filtros", async ({ page, account }) => {
+  await account.setVisited("s03-3");
+  await open(page);
+  await page.getByRole("button", { name: "Visitados" }).click();
+  await page.getByRole("searchbox").fill("zzz");
+  await page.locator(".empty").getByRole("button", { name: "Limpiar búsqueda" }).click();
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(count(page)).toHaveText("1 lugar");
+  await expect(page.getByRole("button", { name: "Visitados" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("la barra marca Planetas también dentro de un lugar", async ({ page, account }) => {
+  expect(account.campaign.visited).toBe(0);
+  await open(page, "/lugares/s03-3");
+  const nav = page.getByRole("navigation", { name: "Principal" });
+  await expect(nav.getByRole("link", { name: "Planetas" })).toHaveAttribute("aria-current", "true");
+  await nav.getByRole("link", { name: "Sistemas" }).click();
+  await expect(nav.getByRole("link", { name: "Sistemas" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.locator("[aria-current]")).toHaveCount(1);
+});
+
+test("si la carga falla, la campaña no queda cargando", async ({ page, account }) => {
+  expect(account.campaign.visited).toBe(0);
+  await page.route("**/api/campaigns", (route) => route.fulfill({ status: 429, json: { error: { code: "rate_limited", message: "Esperá.", requestId: "1" } } }));
+  await open(page);
+  await expect(page.getByRole("button", { name: "Campaña sin cargar" })).toBeDisabled();
+  await page.goto("/lugares/s03-3");
+  await expect(page.getByText("Campaña sin cargar")).toBeVisible();
+});
+
+test("una falla inesperada se explica en español y deja recargar", async ({ page, account }) => {
+  // Una respuesta que la app no sabe leer.
+  await page.route(`**/api/campaigns/${account.campaign.id}/records`, (route) => route.fulfill({ json: { records: [null] } }));
+  await open(page);
+  await expect(page.getByRole("alert")).toContainText("Algo salió mal");
+  await page.unroute(`**/api/campaigns/${account.campaign.id}/records`);
+  await page.getByRole("button", { name: "Recargar" }).click();
+  await expect(count(page)).toHaveText("72 lugares");
+});
+
 test("muestra lo visitado y lo anotado, y filtra", async ({ page, account }) => {
   await account.setVisited("s03-3");
   await account.setNotes("s03-1", "Volver con más energía");

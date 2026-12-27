@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { createBrowserRouter, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { retryDelay, shouldRetry } from "../api/client.ts";
+import { CrashScreen } from "../screens/CrashScreen.tsx";
 import { AccessScreen } from "../screens/AccessScreen.tsx";
 import { NotFoundScreen } from "../screens/NotFoundScreen.tsx";
 import { SettingsScreen } from "../screens/SettingsScreen.tsx";
@@ -38,6 +39,7 @@ function Root() {
 const router = createBrowserRouter([
   {
     Component: Root,
+    ErrorBoundary: CrashScreen,
     children: [
       { path: "/acceso", Component: AccessScreen },
       {

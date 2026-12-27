@@ -5,7 +5,10 @@ const answer = (body: string, status: number, type: string) =>
   vi.stubGlobal("fetch", () => Promise.resolve(new Response(body, { status, headers: { "content-type": type } })));
 const failure = () => request("/api/x").then(() => null, (error: unknown) => error as RequestFailure);
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("pedidos a la API", () => {
   it("devuelve el JSON", async () => {
@@ -57,6 +60,27 @@ describe("pedidos a la API", () => {
     vi.stubGlobal("fetch", (_path: string, { signal }: RequestInit) => Promise.reject(signal?.reason as Error));
     const signal = AbortSignal.abort();
     await expect(request("/api/x", { signal })).rejects.toBe(signal.reason);
+  });
+
+  it("funciona en navegadores sin AbortSignal.any ni AbortSignal.timeout", async () => {
+    vi.stubGlobal("AbortSignal", undefined);
+    answer('{"status":"ok"}', 200, "application/json");
+    expect(await request("/api/health", { signal: new AbortController().signal })).toEqual({ status: "ok" });
+  });
+
+  it("corta un pedido en curso al cancelarlo, o si tarda demasiado", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", (_path: string, { signal }: RequestInit) =>
+      new Promise((_done, fail) => signal?.addEventListener("abort", () => fail(signal.reason as Error))),
+    );
+    const own = new AbortController();
+    const cancelled = expect(request("/api/x", { signal: own.signal })).rejects.toBe("cambió de pantalla");
+    own.abort("cambió de pantalla");
+    await cancelled;
+    const late = expect(request("/api/x", { signal: new AbortController().signal })).rejects.toMatchObject({ code: null });
+    await vi.advanceTimersByTimeAsync(70_000);
+    await late;
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("reintenta con el servidor dormido, poco ante un 500 y nunca ante un 4xx", () => {

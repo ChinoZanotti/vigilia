@@ -4,7 +4,7 @@ import { readHint } from "../session/hint.ts";
 import { useTitle } from "./Screen.tsx";
 
 /** Al cambiar el texto, cambiá también la fecha. Tiene que coincidir con lo que la app hace de verdad. */
-const UPDATED = "26 de diciembre de 2026";
+const UPDATED = "27 de diciembre de 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -77,7 +77,8 @@ export function PrivacyScreen() {
         <Section title="Tus datos son tuyos">
           <p>
             En Ajustes podés exportar tus campañas, marcas y notas, o borrar tu cuenta. El borrado es inmediato en la base. Puede quedar una
-            copia de seguridad cifrada, que guarda quien administra Vigilia y se elimina a los 30 días como máximo.
+            copia de seguridad cifrada, que guarda quien administra Vigilia y se elimina a los 30 días como máximo. Neon puede conservar
+            lo borrado unas horas más, para recuperar la base ante una falla.
           </p>
         </Section>
         <Section title="Si no podés entrar">

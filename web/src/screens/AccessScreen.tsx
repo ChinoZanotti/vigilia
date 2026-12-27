@@ -64,7 +64,10 @@ export function AccessScreen() {
   // Puede que ya haya sesión: ofrecer Google antes de saberlo haría entrar dos veces.
   else if (me.isPending) button = "busy";
   const down = online && health.isError;
-  const message = down ? "El servidor no responde." : messageFor(params.get("error"));
+  // Sin esto aparecería el botón de Google sin explicar por qué no entró quien ya tenía sesión.
+  const unsure = online && me.isError && !signedOut;
+  const limited = me.error instanceof RequestFailure && me.error.code === "rate_limited" ? me.error.message : null;
+  const message = down ? "El servidor no responde." : unsure ? (limited ?? "No pudimos comprobar tu sesión.") : messageFor(params.get("error"));
   // Recién cuando contesta el servidor: así cambia el aviso ya montado y el lector de pantalla lo anuncia.
   const deleted = !message && state?.deleted === true && !health.isPending;
   return (
@@ -72,9 +75,9 @@ export function AccessScreen() {
       <div className="brand">
         <img src={symbol} alt="" width={120} height={120} />
         <h1 tabIndex={-1}>Vigilia</h1>
-        <p>Marcá lo que visitaste y guardá tus notas.</p>
+        <p>Marcá los lugares de ISS Vanguard que visitaste y guardá tus notas.</p>
       </div>
-      <Notice kind={message ? "error" : deleted ? "done" : null} text={message ?? (deleted ? "Borramos tu cuenta." : undefined)} {...(down && { onAction: () => void health.refetch() })} />
+      <Notice kind={message ? "error" : deleted ? "done" : null} text={message ?? (deleted ? "Borramos tu cuenta." : undefined)} {...((down || unsure) && { onAction: () => void (down ? health : me).refetch() })} />
       {!down && <GoogleButton state={button} onClick={() => writeHint("pending")} />}
       <p className="hint">Si no te deja entrar, abrí Vigilia en el navegador del teléfono.</p>
       <p className="hint">App no oficial. No afiliada a Awaken Realms</p>

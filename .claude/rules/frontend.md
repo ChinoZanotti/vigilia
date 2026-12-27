@@ -60,6 +60,8 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 ## Código
 - Componentes de función y TypeScript estricto, sin `any`.
 - Rutas con React Router (`web/src/app/App.tsx`). Los pedidos pasan por `web/src/api/client.ts`: decide qué es servidor dormido y nunca reintenta un 4xx.
+- Navegadores: desde Safari 16.4 y Chrome 111, que es hasta donde compila Vite. Vite no agrega funciones que falten: antes de usar una API nueva, mirá desde qué versión existe.
+- Una falla inesperada cae en `CrashScreen`, nunca en la pantalla del router.
 - Datos del servidor con TanStack Query; estado local con React. Sin store global hasta que haga falta.
 - Búsqueda y filtros en el cliente, sobre el catálogo local; ignoran mayúsculas, acentos, espacios, guiones y barras.
 - El front importa los topes desde `@vigilia/shared/limits`. De `@vigilia/shared/api` usa solo tipos: lo demás cargaría Zod.
