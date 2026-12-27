@@ -21,6 +21,7 @@ for (const { path, fonts } of [
   { path: "/", fonts: ["Jost", "IBM Plex Mono"] },
   { path: "/sistemas", fonts: ["Jost"] },
   { path: "/acceso", fonts: ["Jost", "Google Sans"] },
+  { path: "/privacidad", fonts: ["Jost"] },
   { path: "/no-existe", fonts: ["Jost"] },
 ]) {
   test(`${path} entra en 390 px, con fuentes propias y sin salir del sitio`, async ({ page }, info) => {

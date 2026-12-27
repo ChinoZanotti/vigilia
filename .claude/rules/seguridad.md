@@ -62,7 +62,7 @@ Referencia: OWASP Top 10 y ASVS. Estas reglas valen para todo el proyecto. Si un
 - Guardá lo mínimo: `sub`. Las notas son privadas.
 - Los borradores de notas pueden quedar en `localStorage`, con la campaña (que es de un solo usuario) y el lugar en la clave. Se borran al confirmarse el guardado, al borrar la campaña, al cerrar sesión (con aviso si queda algo sin guardar) y al borrar la cuenta. Si la sesión vence y entra otra cuenta, los de la primera quedan en el teléfono y nunca se muestran ni se envían con la otra. `vigilia:campanas` recuerda los ids de campañas de la última cuenta, para saber qué borradores son suyos aunque la lista no cargue.
 - El usuario puede exportar sus datos y borrar su cuenta; el borrado elimina todo en cascada.
-- Hace falta una política de privacidad visible antes de publicar.
+- La política de privacidad está en `/privacidad`. Quien cambie qué se guarda, por cuánto tiempo o con qué proveedor, actualiza el texto y la fecha en el mismo cambio.
 - Sin analítica ni rastreadores de terceros, salvo decisión explícita.
 
 ## Logs

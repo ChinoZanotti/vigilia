@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Navigate, Outlet, useOutletContext } from "react-router";
+import { Navigate, Outlet, useMatch, useOutletContext } from "react-router";
 import { request } from "../api/client.ts";
 import { isVisited, NO_FILTERS, type Filters } from "../catalog/filter.ts";
 import { BottomNav } from "../components/BottomNav.tsx";
@@ -27,10 +27,17 @@ interface ShellContext {
 
 export const useShell = () => useOutletContext<ShellContext>();
 
-/** Marco de las pantallas con sesión. Quien nunca entró en este teléfono va directo a Acceso. */
+/** Dentro del marco y no aparte: si no, abrirla desmontaría el registro y se olvidarían filtros y marcas sin guardar. */
+export const PUBLIC_PATH = "/privacidad";
+
+/** Marco de las pantallas con sesión. Quien nunca entró en este teléfono va directo a Acceso, salvo que venga a leer Privacidad. */
 export function Shell() {
   const [hint] = useState(readHint);
-  return hint ? <SignedIn returning={hint === "yes"} /> : <Navigate to="/acceso" replace />;
+  const reading = useMatch(PUBLIC_PATH) !== null;
+  const [startedReading] = useState(reading);
+  // Con el ingreso a medias tampoco hay sesión todavía.
+  if (hint === "yes" || (hint && !startedReading)) return <SignedIn returning={hint === "yes"} />;
+  return reading ? <Outlet /> : <Navigate to="/acceso" replace />;
 }
 
 function SignedIn({ returning }: { returning: boolean }) {
