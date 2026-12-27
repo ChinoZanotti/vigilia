@@ -41,7 +41,7 @@ Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no bo
 ## Catálogo
 - Archivo estático `shared/src/catalog.ts`, transcripto de `reglamento/datos/mapas.json`. Cada lugar: id estable, nombre, sistema, página, número y si admite aterrizaje. Sin descripciones, costes ni efectos.
 - Un id publicado no cambia ni se reutiliza: hay notas de usuarios que dependen de él.
-- Habilidades: `shared/src/abilities.ts`, con id, nombre y Cargas iniciales. Hoy es provisorio, con las cinco del reglamento: no se publica hasta transcribir las cartas.
+- Habilidades: `shared/src/abilities.ts`, con id, nombre y Cargas iniciales. Son 33, tomadas de las cartas; una nueva lleva el id siguiente (`h34`), sin mover los demás.
 - Una prueba verifica 21 sistemas, 72 lugares, 18 aterrizajes e ids únicos.
 
 ## Neon

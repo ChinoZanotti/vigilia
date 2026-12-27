@@ -13,7 +13,8 @@ paths:
 - **Si falta algo o no alcanza:** proponé el cambio al usuario, actualizá primero el sistema de diseño y después el código. Nunca al revés ni con excepciones locales.
 
 Componentes de la versión 1: Icon, Button, IconButton, GoogleButton, SearchBar, FilterChips, VisitedToggle, Badge, PlanetRow, SystemCard, ProgressBar, NotesField, TextField, CampaignSelector, SettingRow, TopBar, BottomNav, Sheet, ConflictDialog, Toast, Notice, EmptyState, Switch.
-Sin uso todavía: SegmentedControl, Stepper, CrewCard.
+De tripulación, hechos y sin mostrar hasta que estén las pantallas: SegmentedControl, SectionCounts, SectionPicker, AbilityOption, AbilityRow, RecruitCard, CrewCard, CrewSection. Sus textos comunes están en `web/src/crew/text.ts`. En los datos, `null` es «todavía no se sabe» y se ve «—», nunca cero.
+Sin uso: Stepper.
 Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 
 ## Pantallas

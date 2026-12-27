@@ -25,7 +25,7 @@ Plan aprobado el 27/12/2026; etapas en `tareas.md`.
 - Prioridad por Habilidad: La busco, Me sirve, No me interesa o sin marcar. Es de la cuenta y vale para todas sus campañas. No la llames "rango" ni "ranking".
 - Se dice **Reclutar** para una carta que salió, **Agregar** para quien ya estaba y "en tu tripulación", no "en la nave". Tampoco "despertar": se confunde con "Tripulantes descansando".
 - La app cuenta, no opina: nunca dice "te sobra", ni recomienda, ni sugiere prioridades.
-- Catálogo de Habilidades precargado y visible desde el inicio: solo nombre en español, tomado de las cartas, y Cargas iniciales si son fijas. Nunca el efecto.
+- Catálogo de 33 Habilidades precargado y visible desde el inicio: solo nombre en español, tomado de las cartas, y Cargas iniciales. Nunca el efecto. Las que cambian según el personaje se muestran «Abnegado/a» y se encuentran por cualquiera de las dos formas. «Dinámique» y «Protectore» son erratas de imprenta: se encuentran, no se muestran. Si aparece otra al jugar, se agrega.
 - Afuera de la primera versión: Cargas gastadas, Lesiones, Equipo, Capacidad de conversión e historial de bajas.
 
 ### Sin spoilers
@@ -110,7 +110,7 @@ Usalos al terminar una función, antes de darla por cerrada:
 
 ## Referencias
 - **Sistema de diseño (obligatorio):** https://claude.ai/artifact/VVAGDM8z1cBSefrMXj7Vne. Cómo usarlo: `.claude/rules/frontend.md`.
-- **Reglas y mapas del juego:** empezá por `reglamento/README.md`. Citá la página y no completes reglas de memoria. Faltan el Registro de la nave y las cartas de Tripulante.
+- **Reglas y mapas del juego:** empezá por `reglamento/README.md`. Citá la página y no completes reglas de memoria. Del Registro de la nave falta la p. 40 (Instalaciones adicionales), y hay 35 de las 86 cartas de Tripulante.
 - **Seguridad:** `.claude/rules/seguridad.md`. **API y base:** `.claude/rules/backend.md`.
 
 ## Derechos
