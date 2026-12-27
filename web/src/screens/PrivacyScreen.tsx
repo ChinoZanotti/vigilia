@@ -55,6 +55,10 @@ export function PrivacyScreen() {
             Usamos tu IP unos minutos para frenar abusos y no la guardamos en la base. Los registros técnicos anotan hechos, como un ingreso
             o un error, sin tu identificador ni tus notas. Los nuestros se borran a los 7 días.
           </p>
+          <p>
+            También medimos cuánto usa la app cada cuenta, para que alcance para todos. Ese dato no se guarda en la base: queda en la
+            memoria del servidor un día como máximo, incluso si borrás la cuenta. En la base solo queda el total diario de todos juntos.
+          </p>
         </Section>
         <Section title="En tu dispositivo">
           <p>

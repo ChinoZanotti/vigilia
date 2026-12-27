@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -36,6 +36,12 @@ export const campaigns = pgTable(
   },
   (table) => [index("campaigns_user_id_idx").on(table.userId)],
 );
+
+/** Consumo de todos juntos, por día UTC. Sin datos de nadie: por eso no cuelga de users. */
+export const dailyUsage = pgTable("daily_usage", {
+  day: date().primaryKey(),
+  bytes: bigint({ mode: "number" }).notNull(),
+});
 
 /** Un lugar sin fila equivale a no visitado y sin nota. */
 export const placeRecords = pgTable(

@@ -9,6 +9,7 @@ import type { Campaigns } from "./campaigns/service.ts";
 import { COOKIE_OPTIONS, readCookie } from "./http/cookies.ts";
 import { errorHandler, requestId, sendError } from "./http/errors.ts";
 import { checkOrigin, clientKey, limit } from "./http/protection.ts";
+import type { Usage } from "./http/usage.ts";
 
 const SESSION_COOKIE = "__Host-session";
 
@@ -24,6 +25,7 @@ export interface AppOptions {
   logger: Logger;
   sessions: Sessions;
   campaigns: Campaigns;
+  usage: Usage;
   google: GoogleClient;
   limits?: Partial<typeof LIMITS>;
   /** Rutas con sesión que se suman en pruebas. */
@@ -31,7 +33,7 @@ export interface AppOptions {
 }
 
 export function createApp(options: AppOptions): Express {
-  const { origin, logger, sessions, campaigns, google, register } = options;
+  const { origin, logger, sessions, campaigns, usage, google, register } = options;
   const limits = { ...LIMITS, ...options.limits };
   const app = express();
   // Medido en Render entrando directo: con más saltos, la IP se podría falsificar.
@@ -78,8 +80,8 @@ export function createApp(options: AppOptions): Express {
 
   app.use(async (req, res, next) => {
     const token = readCookie(req, SESSION_COOKIE);
-    const userId = token ? await sessions.find(token) : null;
-    if (!userId) {
+    const session = token ? await sessions.find(token) : null;
+    if (!session) {
       if (token) {
         logger.info({ event: "session_rejected", requestId: requestId(res) });
         res.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS);
@@ -87,13 +89,15 @@ export function createApp(options: AppOptions): Express {
       sendError(res, 401, "unauthenticated", "Ingresá para continuar.");
       return;
     }
-    res.locals.userId = userId;
+    res.locals.userId = session.userId;
+    res.locals.person = session.person;
     next();
   });
-  const key = (_req: Request, res: Response) => res.locals.userId as string;
+  // Por persona y no por cuenta: borrarla y volver a entrar no reinicia los topes.
+  const key = (_req: Request, res: Response) => res.locals.person as string;
   app.use(limit("user", limits.user, logger, { key }));
-  // Traen o leen notas: por hora, para que una cuenta no gaste en un rato la cuota mensual de Render y Neon.
-  // Lo demora, no lo impide: para eso hace falta el tope global.
+  // La cuota mensual de Render y Neon es de todos: tope diario en bytes. Los de abajo la reparten en el día.
+  app.use(usage.meter((res) => res.locals.person as string));
   app.get("/api/campaigns/:id/records", limit("records", limits.recordsPerHour, logger, { key, window: "hour" }));
   app.get("/api/me/export", limit("export", limits.exportsPerHour, logger, { key, window: "hour" }));
   app.use(limit("writes", limits.writesPerHour, logger, { key, window: "hour", skip: (req) => ["GET", "HEAD"].includes(req.method) }));

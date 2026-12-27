@@ -29,6 +29,8 @@ export interface Registry {
   campaign: Campaign | null;
   /** null mientras no se conoce: nunca se muestra "no visitado" sin saberlo. */
   records: ReadonlyMap<string, PlaceRecord> | null;
+  /** No se conocen y no se están cargando. */
+  loadFailed: boolean;
   notice: { kind: NoticeKind; text?: string; action?: string } | null;
   /** Lo que hace el botón del aviso. */
   onNotice: () => void;
@@ -184,7 +186,9 @@ function explainNote(error: unknown): { message: string; full: boolean } {
   let message = "No se pudo guardar. Tu texto sigue acá.";
   if (hasCode(error, "unauthenticated")) message = EXPIRED;
   else if (hasCode(error, "not_found")) message = "Esta campaña ya no existe.";
-  else if (full || hasCode(error, "rate_limited")) message = (error as RequestFailure).message;
+  else if (full) message = (error as RequestFailure).message;
+  // La espera puede ser de horas: hay que saber que no se pierde.
+  else if (hasCode(error, "rate_limited")) message = `${(error as RequestFailure).message} Tu texto queda en este teléfono.`;
   return { message, full };
 }
 
@@ -398,6 +402,7 @@ export function useRegistry({ notify, returning }: RegistryOptions): Registry {
     campaigns: campaigns.data ?? null,
     campaign,
     records: byPlace,
+    loadFailed: byPlace === null && (!online || Boolean(error)),
     notice,
     signedOut,
     canSave,

@@ -24,7 +24,7 @@ beforeEach(async () => {
 async function person(sub: string) {
   const token = await sessions.open(sub, null);
   const other = await sessions.open(sub, null);
-  const userId = (await sessions.find(token)) ?? "";
+  const userId = (await sessions.find(token))?.userId ?? "";
   const [first] = await campaigns.list(userId);
   if (!first) throw new Error("Falta la primera campaña");
   await campaigns.create(userId, "Vacía");
@@ -107,7 +107,7 @@ describe("borrar la cuenta", () => {
   it("al volver a entrar se empieza de cero", async () => {
     const a = await person("a");
     await a.remove();
-    const userId = (await sessions.find(await sessions.open("a", null))) ?? "";
+    const userId = (await sessions.find(await sessions.open("a", null)))?.userId ?? "";
     expect(userId).not.toBe(a.userId);
     expect(await campaigns.list(userId)).toMatchObject([{ name: "Campaña 1", visited: 0 }] satisfies Partial<Campaign>[]);
   });

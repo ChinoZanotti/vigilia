@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { and, eq, gt, lt, lte, or, sql } from "drizzle-orm";
 import { countCampaigns, insertCampaign } from "../campaigns/repository.ts";
 import type { Database } from "../db/client.ts";
@@ -10,17 +10,27 @@ const idleLimit = sql`now() - interval '7 days'`;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const isToken = (value: string) => /^[\w-]{43}$/.test(value);
 
+export interface Session {
+  userId: string;
+  /**
+   * Para los límites de uso: es el mismo si la persona borra la cuenta y vuelve a entrar. Vale solo mientras
+   * corre el proceso y no se guarda ni se registra.
+   */
+  person: string;
+}
+
 export interface Sessions {
   /** Abre una sesión nueva y cierra la anterior del mismo navegador, si había. */
   open: (googleSub: string, previousToken: string | null) => Promise<string>;
-  /** Devuelve el id de usuario, o null si la sesión no existe o venció. */
-  find: (token: string) => Promise<string | null>;
+  /** Devuelve de quién es, o null si la sesión no existe o venció. */
+  find: (token: string) => Promise<Session | null>;
   close: (token: string) => Promise<void>;
   /** Borra la cuenta con todo lo suyo: campañas, registros y sesiones de todos sus dispositivos. */
   deleteAccount: (userId: string) => Promise<void>;
 }
 
 export function createSessions({ db, transaction }: Pick<Database, "db" | "transaction">): Sessions {
+  const personKey = randomBytes(32);
   return {
     async open(googleSub, previousToken) {
       const token = randomBytes(32).toString("base64url");
@@ -51,8 +61,9 @@ export function createSessions({ db, transaction }: Pick<Database, "db" | "trans
       if (!isToken(token)) return null;
       const tokenHash = hash(token);
       const [session] = await db
-        .select({ userId: sessions.userId, stale: sql<boolean>`${sessions.lastUsedAt} < now() - interval '1 hour'` })
+        .select({ userId: sessions.userId, googleSub: users.googleSub, stale: sql<boolean>`${sessions.lastUsedAt} < now() - interval '1 hour'` })
         .from(sessions)
+        .innerJoin(users, eq(users.id, sessions.userId))
         .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, sql`now()`), gt(sessions.lastUsedAt, idleLimit)));
       if (!session) return null;
       if (session.stale) {
@@ -61,7 +72,7 @@ export function createSessions({ db, transaction }: Pick<Database, "db" | "trans
           .set({ lastUsedAt: sql`now()` })
           .where(and(eq(sessions.tokenHash, tokenHash), lt(sessions.lastUsedAt, sql`now() - interval '1 hour'`)));
       }
-      return session.userId;
+      return { userId: session.userId, person: createHmac("sha256", personKey).update(session.googleSub).digest("base64url") };
     },
 
     async close(token) {

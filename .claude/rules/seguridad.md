@@ -51,11 +51,15 @@ Referencia: OWASP Top 10 y ASVS. Estas reglas valen para todo el proyecto. Si un
 - Fuentes y scripts alojados en el propio sitio, para no abrir la CSP a terceros.
 
 ## Límites de uso
-- Más estrictos en login; por usuario en el resto. Leer todas las notas (60), exportar (10) y guardar (600) tienen además un tope por hora.
+- Más estrictos en login; por persona en el resto. Leer todas las notas (60), exportar (10) y guardar (600) tienen además un tope por hora.
 - La API está detrás de los proxies de Render. Medido el 26/12/2026: por la URL directa el cliente está a 3 saltos; por el front, a 6. Usá `trust proxy` = 3, nunca más ni `true`: con 6, quien entra directo falsifica su IP.
-- Consecuencia: por el front, `req.ip` es la de un proxy de Render que comparten muchos usuarios. El límite fino usa `clientKey` (`req.ip` más el salto 6) y va antes del amplio por IP; el estricto va por usuario.
+- Consecuencia: por el front, `req.ip` es la de un proxy de Render que comparten muchos usuarios. El límite fino usa `clientKey` (`req.ip` más el salto 6) y va antes del amplio por IP; el estricto va por persona.
 - La IP es aproximada: ningún control depende solo de ella, y el límite de login no puede dejar afuera a todos los usuarios.
-- El limitador en memoria alcanza mientras haya una sola instancia. Una sola cuenta insistente todavía puede gastar buena parte de la cuota mensual: antes de publicar hace falta un tope global que cuente bytes. No hay alertas de consumo gratuitas: se miran ambos paneles una vez por mes.
+- El limitador en memoria alcanza mientras haya una sola instancia. No hay alertas de consumo gratuitas: se miran ambos paneles una vez por mes.
+- Tope diario en bytes (`api/src/http/usage.ts`), por día UTC: 100 MB entre todos, guardado en `daily_usage` porque la API se duerme, y 10 MB por persona, en memoria. Al llegar se frena todo lo que exige sesión, menos borrar la cuenta y 50 lecturas de la lista de campañas, que el front necesita para eso. Se mide lo que la API arma, no lo que llega: cortar la descarga no lo elude.
+- Los límites con sesión van por persona (`person`, un HMAC del `sub` con una clave que dura lo que el proceso), así borrar la cuenta y volver a entrar no los reinicia. Nunca se guarda ni se registra.
+- El de cada persona se reinicia con la API: quien la deje dormir y repita, o use varias cuentas, puede agotar el del día y dejar a todos afuera hasta la medianoche UTC. No rompe la cuota mensual; evitarlo exigiría guardar el consumo de cada uno.
+- El tope no cubre los archivos del front, los pedidos sin sesión ni las respuestas de rechazo. Con una tarjeta cargada en Render, pasarse de la cuota se cobra.
 - La URL directa de la API sigue siendo pública. Ninguna protección puede depender de que el tráfico venga del front.
 
 ## Datos personales
