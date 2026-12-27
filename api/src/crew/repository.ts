@@ -72,8 +72,17 @@ export async function deleteMember(db: Db, userId: string, campaignId: string, i
   return rows.length > 0;
 }
 
-export const listPriorities = (db: Db, userId: string): Promise<AbilityPriority[]> =>
-  db.select(priorityColumns).from(abilityPriorities).where(eq(abilityPriorities.userId, userId)).orderBy(asc(abilityPriorities.abilityId));
+/** null si la campaña no existe o es de otra persona. */
+export async function listPriorities(db: Db, userId: string, campaignId: string): Promise<AbilityPriority[] | null> {
+  const rows = await db
+    .select({ priority: priorityColumns })
+    .from(campaigns)
+    .leftJoin(abilityPriorities, eq(abilityPriorities.userId, campaigns.userId))
+    .where(and(eq(campaigns.id, campaignId), eq(campaigns.userId, userId)))
+    .orderBy(asc(abilityPriorities.abilityId));
+  if (!rows.length) return null;
+  return rows.flatMap(({ priority }) => priority ?? []);
+}
 
 /** Requiere lockUser en la misma transacción. Con null queda sin marcar. */
 export async function savePriority(tx: Db, userId: string, abilityId: string, priority: Priority | null): Promise<void> {

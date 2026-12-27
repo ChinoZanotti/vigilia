@@ -42,7 +42,7 @@ async function person(sub: string) {
   await campaigns.setVisited(userId, first.id, "s04-3", { visited: false });
   await crew.add(userId, first.id, { id: randomUUID(), abilityId: "h03", section: "science", rank: 2 });
   await crew.add(userId, first.id, { id: randomUUID(), abilityId: "h01", section: "recon", rank: 1 });
-  await crew.setPriority(userId, "h03", "wanted");
+  await crew.setPriority(userId, first.id, "h03", "wanted");
   const cookie = (value: string) => `__Host-session=${value}`;
   return {
     userId,
@@ -209,7 +209,7 @@ describe("borrar la cuenta", () => {
         crew.add(a.userId, a.first.id, { id: randomUUID(), abilityId: "h01", section: "recon", rank: 1 }).catch(rejected),
         crew.change(a.userId, a.first.id, member, { rank: 3 }).catch(rejected),
         crew.remove(a.userId, a.first.id, member).catch(rejected),
-        crew.setPriority(a.userId, "h01", "useful").catch(rejected),
+        crew.setPriority(a.userId, a.first.id, "h01", "useful").catch(rejected),
       ]);
       // El ingreso reemplaza la sesión: si llegó antes que el pedido, el borrado ya no tiene con qué entrar.
       expect([204, 401]).toContain(res.status);

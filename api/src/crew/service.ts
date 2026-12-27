@@ -45,12 +45,18 @@ export function createCrew({ db, transaction }: Pick<Database, "db" | "transacti
       if (!(await repository.deleteMember(db, userId, campaignId, id))) throw notFound();
     },
 
-    priorities: (userId: string): Promise<AbilityPriority[]> => repository.listPriorities(db, userId),
+    /** La campaña solo confirma de quién es la sesión: las prioridades valen para todas. */
+    async priorities(userId: string, campaignId: string): Promise<AbilityPriority[]> {
+      const priorities = await repository.listPriorities(db, userId, campaignId);
+      if (!priorities) throw notFound();
+      return priorities;
+    },
 
-    async setPriority(userId: string, abilityId: string, priority: Priority | null): Promise<void> {
+    async setPriority(userId: string, campaignId: string, abilityId: string, priority: Priority | null): Promise<void> {
       if (!abilityIds.has(abilityId)) throw notFound();
       await transaction(async (tx) => {
         await lockUser(tx, userId);
+        if (!(await holdCampaign(tx, userId, campaignId))) throw notFound();
         await repository.savePriority(tx, userId, abilityId, priority);
       });
     },

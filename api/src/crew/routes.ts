@@ -22,11 +22,12 @@ export function crewRoutes(crew: Crew): Router {
     res.status(204).end();
   });
 
-  router.get("/me/priorities", async (_req, res) => {
-    res.json({ priorities: await crew.priorities(user(res)) });
+  // Son de la cuenta, pero cuelgan de una campaña: si en otra pestaña entró otra persona, da 404 y no pisa las suyas.
+  router.get("/campaigns/:id/priorities", async (req, res) => {
+    res.json({ priorities: await crew.priorities(user(res), uuidParam(req.params.id)) });
   });
-  router.put("/me/priorities/:abilityId", async (req, res) => {
-    await crew.setPriority(user(res), req.params.abilityId, body(priorityInput, req).priority);
+  router.put("/campaigns/:id/priorities/:abilityId", async (req, res) => {
+    await crew.setPriority(user(res), uuidParam(req.params.id), req.params.abilityId, body(priorityInput, req).priority);
     res.status(204).end();
   });
   return router;

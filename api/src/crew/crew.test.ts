@@ -42,8 +42,9 @@ async function person(sub: string) {
   const add = (member: CrewInput, campaign = id) => call<CrewMember>("post", `/campaigns/${campaign}/crew`, member);
   const change = (member: string, body: object, campaign = id) => call<CrewMember>("patch", `/campaigns/${campaign}/crew/${member}`, body);
   const remove = (member: string, campaign = id) => call("delete", `/campaigns/${campaign}/crew/${member}`);
-  const priorities = async () => (await call<{ priorities: AbilityPriority[] }>("get", "/me/priorities")).body.priorities;
-  const prefer = (ability: string, priority: unknown) => call("put", `/me/priorities/${ability}`, { priority });
+  const priorities = async (campaign = id) =>
+    (await call<{ priorities: AbilityPriority[] }>("get", `/campaigns/${campaign}/priorities`)).body.priorities;
+  const prefer = (ability: string, priority: unknown, campaign = id) => call("put", `/campaigns/${campaign}/priorities/${ability}`, { priority });
   return { call, id, crew, add, change, remove, priorities, prefer };
 }
 /** Llena la campaña sin pasar por la API. */
@@ -172,6 +173,8 @@ describe("prioridades", () => {
     // Repetirlo no es un error: el pedido pudo llegar y perderse la respuesta.
     expect((await a.prefer("h03", null)).status).toBe(204);
     expect(await a.priorities()).toEqual([{ abilityId: "h01", priority: "useful" }]);
+    const second = (await a.call<Campaign>("post", "/campaigns", { name: "Dos" })).body.id;
+    expect(await a.priorities(second)).toEqual([{ abilityId: "h01", priority: "useful" }]);
   });
 
   it("dos a la vez dejan una sola", async () => {
@@ -209,7 +212,11 @@ describe("lo ajeno", () => {
     const [member, own] = [input(), input()];
     await a.add(member);
     await b.add(own);
+    await a.prefer("h01", "wanted");
     const attempts = [
+      await b.call("get", `/campaigns/${a.id}/priorities`),
+      await b.prefer("h01", "unwanted", a.id),
+      await b.prefer("h01", null, a.id),
       await b.call("get", `/campaigns/${a.id}/crew`),
       await b.add(input(), a.id),
       await b.add(member, a.id),
@@ -222,6 +229,7 @@ describe("lo ajeno", () => {
       await b.remove(own.id, a.id),
     ];
     expect(attempts.map((r) => r.status)).toEqual(attempts.map(() => 404));
+    expect([await a.priorities(), await b.priorities()]).toEqual([[{ abilityId: "h01", priority: "wanted" }], []]);
     expect(await a.crew()).toEqual([member]);
     expect(await b.crew()).toEqual([own]);
   });
@@ -258,8 +266,8 @@ describe("lo ajeno", () => {
       ["post", `/campaigns/${a.id}/crew`, input()],
       ["patch", `/campaigns/${a.id}/crew/${member.id}`, { rank: 3 }],
       ["delete", `/campaigns/${a.id}/crew/${member.id}`, undefined],
-      ["get", "/me/priorities", undefined],
-      ["put", "/me/priorities/h01", { priority: "wanted" }],
+      ["get", `/campaigns/${a.id}/priorities`, undefined],
+      ["put", `/campaigns/${a.id}/priorities/h01`, { priority: "wanted" }],
     ] as const) {
       expect((await request(app)[method](`/api${path}`).set("Origin", ORIGIN).send(body)).status).toBe(401);
       if (method === "get") continue;
@@ -276,7 +284,7 @@ describe("lo ajeno", () => {
     const send = (method: "post" | "put", path: string, body: object) =>
       request(stale)[method](`/api${path}`).set("Origin", ORIGIN).set("Cookie", `__Host-session=${"a".repeat(43)}`).send(body);
     expect((await send("post", `/campaigns/${gone}/crew`, input())).status).toBe(401);
-    expect((await send("put", "/me/priorities/h01", { priority: "wanted" })).status).toBe(401);
+    expect((await send("put", `/campaigns/${gone}/priorities/h01`, { priority: "wanted" })).status).toBe(401);
   });
 });
 
@@ -295,9 +303,9 @@ it.each([
   ["patch", "/campaigns/ID/crew/MEMBER", {}],
   ["patch", "/campaigns/ID/crew/MEMBER", { rank: null }],
   ["patch", "/campaigns/ID/crew/MEMBER", { rank: 2, abilityId: "h01" }],
-  ["put", "/me/priorities/h01", {}],
-  ["put", "/me/priorities/h01", { priority: "S" }],
-  ["put", "/me/priorities/h01", { priority: "wanted", userId: "otro" }],
+  ["put", "/campaigns/ID/priorities/h01", {}],
+  ["put", "/campaigns/ID/priorities/h01", { priority: "S" }],
+  ["put", "/campaigns/ID/priorities/h01", { priority: "wanted", userId: "otro" }],
 ] as const)("rechaza con 400 una entrada inválida (%#)", async (method, path, body) => {
   const a = await person("a");
   const member = input();
