@@ -1,6 +1,7 @@
 import { PRIORITIES, type Priority } from "@vigilia/shared";
 import { chargesText, PRIORITY_NAMES } from "../crew/text.ts";
 import { SegmentedControl } from "./SegmentedControl.tsx";
+import { Unknown } from "./Unknown.tsx";
 
 const options = PRIORITIES.map((id) => ({ id, label: PRIORITY_NAMES[id] }));
 
@@ -22,7 +23,8 @@ export function AbilityRow({ name, charges, total, priority, disabled = false, o
       <div className="head">
         <h2>{name}</h2>
         <p className="meta">
-          {`${chargesText(charges)} · ${total === 0 ? "No está en tu tripulación" : `En tu tripulación: ${total ?? "—"}`}`}
+          {`${chargesText(charges)} · ${total === 0 ? "No está en tu tripulación" : `En tu tripulación: ${total ?? ""}`}`}
+          {total === null && <Unknown />}
         </p>
       </div>
       <SegmentedControl

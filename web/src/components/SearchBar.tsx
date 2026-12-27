@@ -1,26 +1,29 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 
 interface SearchBarProps {
   value: string;
   onChange: (value: string) => void;
+  label?: string;
+  placeholder?: string;
+  /** Adentro de una hoja, que ya es un formulario: Enter no la envía. */
+  inSheet?: boolean;
 }
 
-export function SearchBar({ value, onChange }: SearchBarProps) {
+export function SearchBar({
+  value,
+  onChange,
+  label = "Buscar por lugar o sistema",
+  placeholder = "Buscar lugar o sistema",
+  inSheet = false,
+}: SearchBarProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  return (
-    <form
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault();
-        input.current?.blur();
-      }}
-    >
+  const field: ReactNode = (
       <div className="field">
         <label htmlFor={id}>
           <Icon name="search" />
-          <span className="sr-only">Buscar por lugar o sistema</span>
+          <span className="sr-only">{label}</span>
         </label>
         <input
           ref={input}
@@ -29,8 +32,13 @@ export function SearchBar({ value, onChange }: SearchBarProps) {
           enterKeyHint="search"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Buscar lugar o sistema"
+          placeholder={placeholder}
           value={value}
+          onKeyDown={(event) => {
+            if (!inSheet || event.key !== "Enter") return;
+            event.preventDefault();
+            input.current?.blur();
+          }}
           onChange={(event) => onChange(event.target.value)}
         />
         {value && (
@@ -47,6 +55,17 @@ export function SearchBar({ value, onChange }: SearchBarProps) {
           </button>
         )}
       </div>
+  );
+  if (inSheet) return <div role="search">{field}</div>;
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        input.current?.blur();
+      }}
+    >
+      {field}
     </form>
   );
 }

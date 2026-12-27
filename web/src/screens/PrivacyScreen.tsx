@@ -27,7 +27,8 @@ export function PrivacyScreen() {
         <Section title="Qué guardamos">
           <ul>
             <li>Un identificador que nos da Google, para reconocer tu cuenta. No incluye tu nombre ni tu email.</li>
-            <li>Tus campañas, los lugares que marcaste y tus notas.</li>
+            <li>Tus campañas, los lugares que marcaste, tu tripulación y tus notas.</li>
+            <li>La prioridad que le pusiste a cada Habilidad.</li>
             <li>Tus sesiones, y las fechas en que creaste, usaste o cambiaste cada cosa.</li>
           </ul>
         </Section>
@@ -76,7 +77,7 @@ export function PrivacyScreen() {
         </Section>
         <Section title="Tus datos son tuyos">
           <p>
-            En Ajustes podés exportar tus campañas, marcas y notas, o borrar tu cuenta. El borrado es inmediato en la base. Puede quedar una
+            En Ajustes podés exportar tus campañas, marcas, tripulación, prioridades y notas, o borrar tu cuenta. El borrado es inmediato en la base. Puede quedar una
             copia de seguridad cifrada, que guarda quien administra Vigilia y se elimina a los 30 días como máximo. Neon puede conservar
             lo borrado unas horas más, para recuperar la base ante una falla.
           </p>

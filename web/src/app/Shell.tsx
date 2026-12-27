@@ -5,6 +5,7 @@ import { isVisited, NO_FILTERS, type Filters } from "../catalog/filter.ts";
 import { BottomNav } from "../components/BottomNav.tsx";
 import { Sheet } from "../components/Sheet.tsx";
 import { Toast, type ToastMessage } from "../components/Toast.tsx";
+import { useCrew, type CrewRegistry } from "../crew/useCrew.ts";
 import { setActiveId } from "../registry/active.ts";
 import { useCampaignActions } from "../registry/useCampaignActions.ts";
 import { useRegistry, type Notify, type Registry } from "../registry/useRegistry.ts";
@@ -13,6 +14,10 @@ import { useLeave } from "../session/useLeave.ts";
 
 interface ShellContext {
   registry: Registry;
+  crewRegistry: CrewRegistry;
+  /** Habilidades de las cartas que salieron. Viven mientras la app esté abierta. */
+  recruits: readonly string[];
+  setRecruits: (ids: readonly string[]) => void;
   notify: Notify;
   /** Viven acá para que se conserven al cambiar de pantalla. */
   filters: Filters;
@@ -45,6 +50,9 @@ function SignedIn({ returning }: { returning: boolean }) {
   const notify = useCallback<Notify>((message) => setToast((last) => ({ ...message, key: (last?.key ?? 0) + 1 })), []);
   const closeToast = useCallback(() => setToast(null), []);
   const registry = useRegistry({ notify, returning });
+  const crewRegistry = useCrew(registry, notify);
+  const inCrew = useMatch("/tripulacion/*") !== null;
+  const [recruits, setRecruits] = useState<readonly string[]>([]);
   const campaignActions = useCampaignActions(notify, (id) => registry.discardNotes([id]));
   const leaveAccount = useLeave();
   const [leaving, setLeaving] = useState(false);
@@ -66,6 +74,8 @@ function SignedIn({ returning }: { returning: boolean }) {
   const [keptFor, setKeptFor] = useState(campaignId);
   if (keptFor !== campaignId) {
     setKeptFor(campaignId);
+    // Al abrir la app, la campaña recién se conoce: no es un cambio.
+    if (keptFor) setRecruits([]);
     setFilters({ ...filters, kept: NO_FILTERS.kept });
   }
   const known = registry.campaign !== null;
@@ -86,16 +96,29 @@ function SignedIn({ returning }: { returning: boolean }) {
       notify({ text: "No pudimos cerrar la sesión. Probá de nuevo." });
     });
   };
+  // En Tripulación, lo que falló ahí importa más que una nota sin guardar.
+  const crewFirst = crewRegistry.notice !== null && (!registry.notice || (inCrew && registry.notice.kind === "error"));
   const context: ShellContext = {
     // Mientras sale no se marca: ese guardado llegaría sin sesión.
-    registry: { ...registry, canSave: registry.canSave && !leaving },
+    registry: {
+      ...registry,
+      canSave: registry.canSave && !leaving,
+      ...(crewFirst && { notice: crewRegistry.notice, onNotice: crewRegistry.onNotice }),
+      ...(inCrew && registry.notice?.kind === "offline" && { notice: { kind: "offline", text: "Sin conexión. No podés guardar cambios hasta que vuelva." } }),
+      settle: async () => {
+        await Promise.all([registry.settle(), crewRegistry.settle()]);
+      },
+    },
+    crewRegistry: leaving ? { ...crewRegistry, blocked: "Se está cerrando la sesión." } : crewRegistry,
+    recruits,
+    setRecruits,
     notify,
     filters,
     setFilters,
     campaignActions,
     leaving,
     signOut: () => {
-      if (registry.saving) {
+      if (registry.saving || crewRegistry.saving) {
         notify({ text: "Todavía se están guardando cambios. Probá en un momento." });
         registry.syncNotes();
         return;

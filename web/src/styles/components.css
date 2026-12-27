@@ -96,6 +96,17 @@
   color: var(--text-muted);
   text-align: center;
 }
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pair > * {
+  flex: 1 1 9rem;
+}
+.recruits {
+  gap: var(--space-3);
+}
 .empty h2 {
   color: var(--text);
   font: var(--text-title);
@@ -328,6 +339,16 @@
   justify-content: center;
   padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
   background: var(--surface);
+}
+.nav:has(a:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.9rem, 1fr));
+  gap: var(--space-1);
+}
+@media (width >= 30rem) {
+  .nav:has(a:nth-child(4)) {
+    grid-template-columns: repeat(4, minmax(3.9rem, calc(var(--size-content-max) / 4)));
+  }
 }
 .nav a {
   position: relative;
@@ -575,14 +596,19 @@
 .actions.sticky {
   position: sticky;
   bottom: calc(-1 * var(--space-5) - env(safe-area-inset-bottom));
-  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5) - env(safe-area-inset-bottom));
+  margin: auto calc(-1 * var(--space-5)) calc(-1 * var(--space-5) - env(safe-area-inset-bottom));
   padding: var(--space-3) var(--space-5) calc(var(--space-3) + env(safe-area-inset-bottom));
   background: var(--surface);
   box-shadow: 0 calc(-1 * var(--border-width)) 0 var(--surface-2);
 }
 /* Lo que recibe el foco no puede quedar debajo de los botones. */
 .sheet:has(.actions.sticky) {
-  scroll-padding-bottom: calc(var(--size-target) + 2 * var(--space-4) + env(safe-area-inset-bottom));
+  /* Alto fijo: si no, al filtrar la lista se encoge y el buscador se corre mientras se escribe. */
+  height: calc(var(--visible, 100dvh) * 0.85);
+  scroll-padding-bottom: calc(var(--size-target) + 2 * var(--space-4) + 2rem + env(safe-area-inset-bottom));
+}
+.sheet:has(.actions.sticky) form {
+  min-height: 100%;
 }
 .error {
   display: flex;
@@ -912,7 +938,7 @@
   position: fixed;
   z-index: 1;
   right: var(--space-4);
-  bottom: calc(var(--size-target) + var(--space-6) + env(safe-area-inset-bottom));
+  bottom: calc(var(--bar) + var(--space-2));
   left: var(--space-4);
   max-width: calc(var(--size-content-max) - 2 * var(--space-4));
   margin: 0 auto;

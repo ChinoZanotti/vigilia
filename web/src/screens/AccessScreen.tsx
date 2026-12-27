@@ -10,7 +10,7 @@ import { GoogleButton, type GoogleButtonState } from "../components/GoogleButton
 import { Notice } from "../components/Notice.tsx";
 import { forgetCampaigns } from "../registry/known.ts";
 import { writeHint } from "../session/hint.ts";
-import type { AccessState } from "../session/useLeave.ts";
+import { forgetData, type AccessState } from "../session/useLeave.ts";
 import { useTitle } from "./Screen.tsx";
 
 const MESSAGES: Record<LoginError, string> = {
@@ -50,9 +50,7 @@ export function AccessScreen() {
     if (!signedOut) return;
     writeHint(null);
     forgetCampaigns();
-    // Quien entre después en esta pestaña puede ser otra persona.
-    client.removeQueries({ queryKey: ["campaigns"] });
-    client.removeQueries({ queryKey: ["records"] });
+    forgetData(client);
   }, [signedOut, client]);
   const slow = useSlow(online && health.isPending);
 

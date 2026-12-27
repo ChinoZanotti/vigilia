@@ -1,6 +1,7 @@
-import type { Campaign, PlaceRecord } from "@vigilia/shared/api";
+import type { Campaign, CrewMember, PlaceRecord } from "@vigilia/shared/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { request, RequestFailure } from "../api/client.ts";
+import { crewKey } from "../crew/useCrew.ts";
 import { getActiveId, setActiveId } from "./active.ts";
 import { CAMPAIGNS, patchQuery, recordsKey, type Notify } from "./useRegistry.ts";
 
@@ -31,8 +32,9 @@ export function useCampaignActions(notify: Notify, onRemoved: (id: string) => vo
     create: async (name: string): Promise<void> => {
       try {
         const created = await send<Campaign>("/api/campaigns", { method: "POST", body: { name } });
-        // Recién creada no tiene registros: no hace falta leerlos.
+        // Recién creada no tiene nada: no hace falta leerlo.
         client.setQueryData<PlaceRecord[]>(recordsKey(created.id), []);
+        client.setQueryData<CrewMember[]>(crewKey(created.id), []);
         await update((list) => [...list, created]);
         setActiveId(created.id);
         notify({ text: `Creaste «${created.name}». Ya es tu campaña activa.` });
@@ -60,6 +62,7 @@ export function useCampaignActions(notify: Notify, onRemoved: (id: string) => vo
       if (wasActive && next) setActiveId(next.id);
       await update((list) => list.filter((campaign) => campaign.id !== id));
       client.removeQueries({ queryKey: recordsKey(id) });
+      client.removeQueries({ queryKey: crewKey(id) });
       onRemoved(id);
       notify({ text: `Borraste «${name}».${wasActive && next ? ` Ahora estás en «${next.name}».` : ""}` });
     },

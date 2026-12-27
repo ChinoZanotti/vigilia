@@ -13,14 +13,14 @@ paths:
 - **Si falta algo o no alcanza:** proponé el cambio al usuario, actualizá primero el sistema de diseño y después el código. Nunca al revés ni con excepciones locales.
 
 Componentes de la versión 1: Icon, Button, IconButton, GoogleButton, SearchBar, FilterChips, VisitedToggle, Badge, PlanetRow, SystemCard, ProgressBar, NotesField, TextField, CampaignSelector, SettingRow, TopBar, BottomNav, Sheet, ConflictDialog, Toast, Notice, EmptyState, Switch.
-De tripulación, hechos y sin mostrar hasta que estén las pantallas: SegmentedControl, SectionCounts, SectionPicker, AbilityOption, AbilityRow, RecruitCard, CrewCard, CrewSection. Sus textos comunes están en `web/src/crew/text.ts`. En los datos, `null` es «todavía no se sabe» y se ve «—», nunca cero.
+De tripulación: SegmentedControl, SectionCounts, SectionPicker, AbilityOption, AbilityRow, RecruitCard, CrewCard, CrewSection. Sus textos comunes están en `web/src/crew/text.ts`. En los datos, `null` es «todavía no se sabe» y se ve «—», nunca cero.
 Sin uso: Stepper.
 Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 
 ## Pantallas
-- Acceso, Planetas, Sistemas, Lugar, Ajustes, Privacidad y No encontrado. Rutas, contenido y estados: `project/pantallas.md`.
+- Acceso, Planetas, Sistemas, Lugar, Tripulación (con Salieron Reclutas y Habilidades), Ajustes, Privacidad y No encontrado. Rutas, contenido y estados: `project/pantallas.md`.
 - No hay detalle de sistema: al tocar un sistema se abre su grupo en Planetas.
-- Barra inferior: Planetas, Sistemas y Ajustes. Tripulación no aparece hasta que exista.
+- Barra inferior: Planetas, Sistemas, Tripulación y Ajustes. Con letra grande pasa a dos renglones: `BottomNav` deja su alto en `--nav` y todo lo que va encima usa `--bar`.
 - Filtros de Planetas: Todos, Sin visitar y Visitados, excluyentes; Aterrizaje se combina con cualquiera.
 - El número del lugar en el mapa no se muestra: el usuario lo descartó.
 - Vocabulario: la sección es "Planetas"; cada elemento, "lugar".
@@ -36,6 +36,9 @@ Las muestras `Pantalla*` son la referencia visual de cada pantalla.
 - Para abrir Planetas sin esperar a la API se guarda en el teléfono un indicador de "hubo sesión", nunca un token.
 - Marcar "visitado" es inmediato y ofrece Deshacer 6 segundos. Se guarda de a un pedido por lugar y queda lo último (`registry/saver.ts`); si falla, la marca vuelve atrás y lo pendiente queda en el `Notice` con Reintentar hasta resolverse. Sin conexión no se puede marcar. Desmarcar no borra la nota.
 - «Nada pendiente» se marca en Lugar, solo sobre un visitado; en la lista la fila queda hundida, con bandera y texto. Desmarcar visitado la quita también, el aviso lo dice y Deshacer devuelve las dos. Nunca la sugieras ni muestres "pendiente" en los demás lugares.
+- Tripulación (`crew/useCrew.ts`): igual que las marcas, se ve al instante, ofrece Deshacer y va de a un pedido por tripulante (`registry/queue.ts`), para que los cambios no se crucen. Límite conocido: si se corta la red con un alta en viaje y se deshace, el alta puede llegar después; reaparece y se quita con un toque. Deshacer un «quitar» lo agrega con el mismo id. Un 404 al quitar es «ya no está»; al cambiar, se avisa y no se lo recrea.
+- La tripulación y las prioridades se leen recién al entrar a la sección, siempre por la ruta de la campaña: si en otra pestaña entró otra cuenta, da 404 en lugar de tocar lo suyo. Las cartas elegidas en Salieron Reclutas viven en `Shell`: se conservan al navegar y se vacían al cambiar de campaña. La tarjeta sigue disponible después de reclutar.
+- Al sumar otro dato de la cuenta, agregalo a `forgetData` (`session/useLeave.ts`): es lo que vacía la memoria al salir.
 - Al tocar memoria o guardado, `visited` y `done` salen siempre del mismo origen. Volver a marcar visitado con un guardado en viaje manda `done: false`: si no, reviviría.
 - Privacidad (`PrivacyScreen.tsx`) se lee sin sesión, dentro de `Shell` para no desmontar el registro. El texto lo aprueba el usuario. No lleva nombre ni contacto, por decisión suya.
 - Exportar (`account/`) arma el CSV en el teléfono: con `;` y marca UTF-8, para Excel en español, y con `'` delante de lo que una planilla tomaría como fórmula. Antes guarda lo pendiente; lo que no se pudo guardar no entra y se avisa.

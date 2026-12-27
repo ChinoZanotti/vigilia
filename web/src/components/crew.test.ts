@@ -24,8 +24,8 @@ it("sin el dato no muestra ceros ni «sin tripulantes»", () => {
   const counts = text(html(h(SectionCounts, { label: "x", counts: null })));
   expect(counts).not.toContain("0");
   expect(counts.match(/—/g)).toHaveLength(4);
-  expect(text(html(h(CrewSection, { section: "recon", count: null })))).toBe("|Reconocimiento|—|");
-  expect(text(html(h(AbilityRow, { name: "Una", charges: 1, total: null, priority: null, onChange: nothing })))).toContain("En tu tripulación: —");
+  expect(text(html(h(CrewSection, { section: "recon", count: null })))).toBe("|Reconocimiento|—|Sin datos|");
+  expect(text(html(h(AbilityRow, { name: "Una", charges: 1, total: null, priority: null, onChange: nothing })))).toContain("En tu tripulación: |—|Sin datos|");
 });
 
 it("dice cuántos hay en la Sección", () => {
@@ -37,7 +37,7 @@ it("dice cuántos hay en la Sección", () => {
 
 it("distingue la prioridad sin cargar de la que no se marcó", () => {
   const card = (priority: "wanted" | null | undefined) => text(html(h(RecruitCard, { name: "Una", charges: 2, priority, counts: {}, onAdd: nothing })));
-  expect(card(null)).toContain("Cargando tu prioridad…");
+  expect(card(null)).toContain("Prioridad sin cargar");
   expect(card(undefined)).toContain("Sin prioridad");
   expect(card("wanted")).toContain("La busco");
 });
@@ -47,7 +47,7 @@ it("sin cargar la prioridad no se puede tocar", () => {
   expect(row(null).match(/disabled/g)).toHaveLength(3);
   expect(row(undefined)).not.toContain("disabled");
   expect(pressed(row("useful"))).toEqual(["false", "true", "false"]);
-  expect(text(row("useful"))).toContain("1 carga · No está en tu tripulación");
+  expect(text(row("useful"))).toContain("1 Carga inicial · No está en tu tripulación");
 });
 
 it("la Sección empieza sin elegir", () => {

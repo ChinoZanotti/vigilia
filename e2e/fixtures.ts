@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { test as base, expect, type Page } from "@playwright/test";
-import type { Campaign, PlaceRecord } from "@vigilia/shared/api";
+import { abilities } from "@vigilia/shared";
+import type { AbilityPriority, Campaign, CrewMember, PlaceRecord, Priority } from "@vigilia/shared/api";
 import { createSessions } from "../api/src/auth/sessions.ts";
 import { connect } from "../api/src/db/client.ts";
 import { createLogger } from "../api/src/log.ts";
@@ -22,8 +23,19 @@ interface Account {
   removeCampaign: (id: string) => Promise<void>;
   /** Lo que quedó guardado de verdad. */
   visited: (campaignId?: string) => Promise<string[]>;
+  /** En la primera campaña. Devuelve su id. */
+  addMember: (member: Pick<CrewMember, "abilityId" | "section"> & Partial<CrewMember>) => Promise<string>;
+  removeMember: (id: string) => Promise<void>;
+  /** Tripulación guardada de verdad. */
+  crew: () => Promise<CrewMember[]>;
+  setPriority: (abilityId: string, priority: Priority) => Promise<void>;
+  priorities: (campaignId?: string) => Promise<AbilityPriority[]>;
+  /** Nombre de una Habilidad. */
+  ability: (id: string) => string;
   /** Como si la sesión hubiera vencido. */
   closeSession: () => Promise<void>;
+  /** En otra ventana entró otra persona: cambia la cookie y nada más. Devuelve su campaña. */
+  switchAccount: () => Promise<string>;
   /** La misma cuenta vuelve a entrar. */
   reopenSession: () => Promise<void>;
 }
@@ -43,8 +55,8 @@ export const test = base.extend<{ account: Account }>({
     const database = connect(DATABASE_URL, createLogger({ write: () => undefined }));
     const sessions = createSessions(database);
     const sub = `prueba-${randomUUID()}`;
-    const enter = async () => {
-      const value = await sessions.open(sub, null);
+    const enter = async (who = sub) => {
+      const value = await sessions.open(who, null);
       await context.addCookies([
         { name: "__Host-session", value, domain: "localhost", path: "/", httpOnly: true, secure: true, sameSite: "Lax" },
       ]);
@@ -58,6 +70,7 @@ export const test = base.extend<{ account: Account }>({
       const response = await page.request.put(`/api/campaigns/${campaign.id}/places/${path}`, { data, headers: { Origin: ORIGIN } });
       expect(response.status()).toBe(200);
     };
+    const crewPath = `/api/campaigns/${campaign.id}/crew`;
     const readRecords = async (id: string) =>
       ((await (await page.request.get(`/api/campaigns/${id}/records`)).json()) as { records: PlaceRecord[] }).records;
     await use({
@@ -73,7 +86,27 @@ export const test = base.extend<{ account: Account }>({
         expect((await page.request.delete(`/api/campaigns/${id}`, { headers: { Origin: ORIGIN } })).status()).toBe(204);
       },
       visited: async (id = campaign.id) => (await readRecords(id)).filter((record) => record.visited).map((record) => record.placeId),
+      addMember: async (member) => {
+        const data = { id: randomUUID(), rank: 1, ...member };
+        expect((await page.request.post(crewPath, { data, headers: { Origin: ORIGIN } })).status()).toBe(201);
+        return data.id;
+      },
+      removeMember: async (id) => {
+        expect((await page.request.delete(`${crewPath}/${id}`, { headers: { Origin: ORIGIN } })).status()).toBe(204);
+      },
+      crew: async () => ((await (await page.request.get(crewPath)).json()) as { crew: CrewMember[] }).crew,
+      setPriority: async (abilityId, priority) => {
+        expect((await page.request.put(`/api/campaigns/${campaign.id}/priorities/${abilityId}`, { data: { priority }, headers: { Origin: ORIGIN } })).status()).toBe(204);
+      },
+      priorities: async (id = campaign.id) =>
+        ((await (await page.request.get(`/api/campaigns/${id}/priorities`)).json()) as { priorities: AbilityPriority[] }).priorities,
+      ability: (id) => abilities.find((ability) => ability.id === id)?.name ?? id,
       closeSession: () => sessions.close(token),
+      switchAccount: async () => {
+        await enter(`prueba-${randomUUID()}`);
+        const list = (await (await page.request.get("/api/campaigns")).json()) as { campaigns: Campaign[] };
+        return list.campaigns[0]?.id ?? "";
+      },
       reopenSession: async () => {
         await enter();
       },

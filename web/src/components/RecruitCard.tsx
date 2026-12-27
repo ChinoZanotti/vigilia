@@ -26,7 +26,7 @@ export function RecruitCard({ name, charges, priority, counts, disabled = false,
         </div>
         <p className="priority" data-priority={priority ?? undefined}>
           {priority === "wanted" && <Icon name="discovery" size={18} />}
-          {priority === null ? "Cargando tu prioridad…" : priority ? PRIORITY_NAMES[priority] : "Sin prioridad"}
+          {priority === null ? "Prioridad sin cargar" : priority ? PRIORITY_NAMES[priority] : "Sin prioridad"}
         </p>
         <SectionCounts counts={counts} label={`Tripulantes con ${name}, por Sección`} />
         <button type="button" className="btn full" aria-haspopup="dialog" disabled={disabled} onClick={onAdd}>

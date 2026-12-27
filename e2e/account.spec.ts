@@ -72,7 +72,7 @@ test("borra la cuenta después de escribir «borrar» y no deja nada en el telé
   await open(page, "/ajustes");
   await expect(page.getByText("1 de 72 visitados")).toBeVisible();
   await openSheet(page);
-  await expect(sheet(page)).toContainText("Se borran tus 2 campañas, con lo que visitaste y tus notas, y se cierra la sesión en todos tus dispositivos.");
+  await expect(sheet(page)).toContainText("Se borran tus 2 campañas, con lo que visitaste, tu tripulación, tus prioridades y tus notas, y se cierra la sesión en todos tus dispositivos.");
   expect(await fileFrom(page, () => sheet(page).getByRole("button", { name: "Exportar antes" }).click())).toContain("Pelúcido");
   await expect(sheet(page).getByText(/Archivo listo/)).toBeVisible();
   await expect(confirm(page)).toBeDisabled();
