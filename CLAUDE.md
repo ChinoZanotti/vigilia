@@ -21,7 +21,7 @@ App web no oficial para jugadores del juego de mesa ISS Vanguard. Se usa en la m
 Plan aprobado el 27/12/2026; etapas en `tareas.md`.
 - Sirve para decidir **cuando salen Reclutas**: qué prioridad le puso el jugador a cada Habilidad y cuántos tripulantes la tienen en cada Sección.
 - De cada tripulante se guarda Habilidad, Sección y Escalafón (1 a 3). Sin nombre: el usuario lo descartó. Tampoco si descansa o murió: si se va, se quita.
-- La Sección no viene en la carta: se asigna al reclutar. Siempre se comparan las cuatro juntas.
+- La Sección no viene en la carta: se asigna al reclutar. Un Recluta entra siempre en Escalafón 1 y no se pregunta (Registro, p. 16). Siempre se comparan las cuatro juntas.
 - Prioridad por Habilidad: La busco, Me sirve, No me interesa o sin marcar. Es de la cuenta y vale para todas sus campañas. No la llames "rango" ni "ranking".
 - Se dice **Reclutar** para una carta que salió, **Agregar** para quien ya estaba y "en tu tripulación", no "en la nave". Tampoco "despertar": se confunde con "Tripulantes descansando".
 - La app cuenta, no opina: nunca dice "te sobra", ni recomienda, ni sugiere prioridades.
