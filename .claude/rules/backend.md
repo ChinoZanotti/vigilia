@@ -22,21 +22,26 @@ paths:
 - `sessions`: token_hash, user_id, created_at, last_used_at, expires_at
 - `campaigns`: id, user_id, name, created_at, updated_at
 - `place_records`: campaign_id, place_id, visited, done, notes, notes_version, updated_at. Clave primaria (campaign_id, place_id)
+- `crew_members`: campaign_id, id, ability_id, section, rank, created_at, updated_at. Clave primaria (campaign_id, id)
+- `ability_priorities`: user_id, ability_id, priority, updated_at. Clave primaria (user_id, ability_id)
 - `daily_usage`: day, bytes. Consumo de todos juntos, sin datos de usuarios
 
 Ids públicos en UUID. Claves foráneas con borrado en cascada. Fechas en `timestamptz`. Índices en las claves foráneas.
 Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no borra la nota.
 `done` es «nada pendiente»: lo marca solo el jugador y exige `visited`. Va por la misma ruta (`PUT .../visited`, con `done` opcional) en una sola escritura; desmarcar visitado lo quita. No hay `CHECK` en la base, porque la API anterior desmarca sin tocar `done`: se corrige al escribir y al leer. Límite: si se vuelve a esa API, desmarcar y marcar otra vez revive `done`, y los pedidos que lo mandan dan 400.
 
+**Tripulación** (`api/src/crew/`): rutas `/api/campaigns/:id/crew` y `/api/me/priorities`. El id del tripulante lo crea el front al abrir la hoja: repetir un POST devuelve lo guardado sin duplicar ni pisar. La clave lleva la campaña para que un id repetido no toque la fila de otra persona: nunca la reduzcas a `id`. PATCH nunca crea. Gana el último, sin versión. Una Habilidad sin fila en `ability_priorities` está sin marcar.
+
 **Conflictos:** al guardar una nota se envía `notes_version`; si no coincide, 409 con la versión guardada. No se pisa texto en silencio. Marcar "visitado" no usa versión: gana el último. Reenviar el mismo texto no es un conflicto.
 
-**Cuenta:** `GET /api/me/export` trae todo lo del usuario en una sola consulta, para que sea del mismo momento. `DELETE /api/me` borra la fila de `users` y lo demás cae en cascada, en la misma sentencia: toda tabla nueva con datos de usuarios tiene que colgar de `users`. Quien tome filas de una cuenta toma primero la de `users`: en otro orden se traba con el borrado.
+**Cuenta:** `GET /api/me/export` trae todo lo del usuario en una sola consulta, para que sea del mismo momento. Cada lista va en su subconsulta: unir lugares y tripulantes multiplicaría las notas. `DELETE /api/me` borra la fila de `users` y lo demás cae en cascada, en la misma sentencia: toda tabla nueva con datos de usuarios tiene que colgar de `users`. Quien tome filas de una cuenta toma primero la de `users`: en otro orden se traba con el borrado.
 
-**Topes:** 10 campañas y 500 kB de notas por usuario, comprobados en la misma transacción que escribe, con la fila del usuario tomada (`lockUser`). La última campaña no se borra. Reglas y formas compartidas con el front: `shared/src/api.ts`.
+**Topes:** 10 campañas, 100 tripulantes por campaña y 500 kB de notas por usuario, comprobados en la misma transacción que escribe, con la fila del usuario tomada (`lockUser`). La última campaña no se borra. Reglas y formas compartidas con el front: `shared/src/api.ts`.
 
 ## Catálogo
 - Archivo estático `shared/src/catalog.ts`, transcripto de `reglamento/datos/mapas.json`. Cada lugar: id estable, nombre, sistema, página, número y si admite aterrizaje. Sin descripciones, costes ni efectos.
 - Un id publicado no cambia ni se reutiliza: hay notas de usuarios que dependen de él.
+- Habilidades: `shared/src/abilities.ts`, con id, nombre y Cargas iniciales. Hoy es provisorio, con las cinco del reglamento: no se publica hasta transcribir las cartas.
 - Una prueba verifica 21 sistemas, 72 lugares, 18 aterrizajes e ids únicos.
 
 ## Neon
@@ -51,6 +56,6 @@ Un lugar sin fila equivale a no visitado y sin notas. Desmarcar "visitado" no bo
 
 ## Migraciones
 - Versionadas, revisadas a mano y nunca editadas después de aplicarse.
-- Se aplican antes de unir el PR: Render publica la API sola, y Drizzle nombra todas las columnas en cada insert, así que con la base sin migrar fallarían todo guardado y la lectura de los registros.
+- Se aplican antes de unir el PR: Render publica la API sola, y Drizzle nombra todas las columnas en cada insert, así que con la base sin migrar fallarían todo guardado y la lectura de los registros. Con una tabla nueva sin migrar falla la exportación, y nada más lo delata: después de publicar, exportá una vez.
 - Compatibles con la versión desplegada: primero agregar, después migrar datos y al final quitar.
 - Las de producción las ejecuta el usuario, con un `pg_dump` cifrado, guardado fuera del repositorio y con la restauración ya probada. Cada copia se elimina a los 30 días: lo promete la política de privacidad. Neon agrega `pg_attver` a las columnas: para restaurar en un Postgres común, pasá la copia a SQL con `pg_restore -f` y quitá las líneas `ALTER TABLE ONLY … SET (pg_attver=…);`. La base de destino tiene que estar recién creada.

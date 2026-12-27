@@ -40,7 +40,7 @@ Referencia: OWASP Top 10 y ASVS. Estas reglas valen para todo el proyecto. Si un
 
 ## Entrada y salida
 - Validá cuerpo y parámetros con Zod en modo estricto; rechazá campos desconocidos. Hoy ninguna ruta usa query, salvo el callback, que valida `openid-client`; si se agrega una, también va con Zod. La validación del front no cuenta como seguridad.
-- El id de lugar tiene que existir en el catálogo. Notas: máximo 5.000 caracteres. Límite del cuerpo: 32 kB. Topes por usuario: 10 campañas y 500 kB de notas.
+- Los ids de lugar y de Habilidad tienen que existir en el catálogo. Notas: máximo 5.000 caracteres. Límite del cuerpo: 32 kB. Topes por usuario: 10 campañas, 100 tripulantes en cada una y 500 kB de notas.
 - SQL siempre parametrizado. Nunca concatenes entrada del usuario.
 - Las notas son texto plano. Prohibido `dangerouslySetInnerHTML`.
 - Los errores al cliente son genéricos, con un id de referencia; el detalle queda en el log.

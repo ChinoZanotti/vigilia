@@ -13,7 +13,7 @@ export function createCampaigns({ db, transaction }: Pick<Database, "db" | "tran
   return {
     list: (userId: string): Promise<Campaign[]> => repository.listCampaigns(db, userId),
 
-    exportAll: async (userId: string): Promise<AccountExport> => ({ campaigns: await repository.exportCampaigns(db, userId) }),
+    exportAll: (userId: string): Promise<AccountExport> => repository.exportAccount(db, userId),
 
     create: (userId: string, name: string): Promise<Campaign> =>
       transaction(async (tx) => {

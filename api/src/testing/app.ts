@@ -2,6 +2,7 @@ import type { DestinationStream } from "pino";
 import { createApp, type AppOptions } from "../app.ts";
 import type { Sessions } from "../auth/sessions.ts";
 import { createCampaigns } from "../campaigns/service.ts";
+import { createCrew } from "../crew/service.ts";
 import { createUsage } from "../http/usage.ts";
 import { createLogger } from "../log.ts";
 
@@ -15,6 +16,8 @@ const noSessions: Sessions = {
   deleteAccount: () => Promise.resolve(),
 };
 
+const noDatabase = { db: null as never, transaction: () => Promise.reject(new Error("sin base")) };
+
 /** API para pruebas. Junta los registros en `logs`; lo que no se indique queda ficticio. */
 export function testApp(options: Partial<AppOptions> = {}) {
   const logs: string[] = [];
@@ -25,10 +28,8 @@ export function testApp(options: Partial<AppOptions> = {}) {
     logger,
     usage: createUsage({ add: (_day, bytes) => Promise.resolve(bytes), logger }),
     sessions: noSessions,
-    campaigns: createCampaigns({
-      db: null as never,
-      transaction: () => Promise.reject(new Error("sin base")),
-    }),
+    campaigns: createCampaigns(noDatabase),
+    crew: createCrew(noDatabase),
     google: {
       clientId: CLIENT_ID,
       clientSecret: "secreto-de-prueba",

@@ -14,7 +14,7 @@ export const DAILY_BYTES = { total: 100_000_000, person: 10_000_000 };
 /** Las cabeceras de una respuesta, redondeadas para arriba. */
 const HEADERS = 1_000;
 /** Lo que puede costar una lectura con todas las notas: 500 kB, el doble si todo son comillas, contado dos veces. Se aparta al empezar: varias a la vez no pueden pasar el tope. */
-const HEAVY = 2_300_000;
+export const HEAVY = 2_300_000;
 /** Lecturas de la lista de campañas por persona y por día que se permiten con el tope alcanzado. */
 const SPARE_READS = 50;
 /** Render no aclara si lo que pasa por el front se cuenta una vez o dos. */

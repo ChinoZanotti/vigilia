@@ -1,23 +1,9 @@
 import { campaignInput, notesInput, visitedInput } from "@vigilia/shared/api";
-import { Router, type Request, type Response } from "express";
-import { z } from "zod";
-import { AppError, notFound } from "../http/errors.ts";
+import { Router, type Request } from "express";
+import { body, user, uuidParam } from "../http/input.ts";
 import type { Campaigns } from "./service.ts";
 
-const uuid = z.uuid();
-
-function body<T>(shape: z.ZodType<T>, req: Request): T {
-  const result = shape.safeParse(req.body);
-  if (!result.success) throw new AppError(400, "bad_request", "La petición no es válida.");
-  return result.data;
-}
-
-/** El usuario sale siempre de la sesión. Un id mal formado responde igual que uno inexistente. */
-const user = (res: Response) => res.locals.userId as string;
-function campaignId(req: Request<{ id: string }>): string {
-  if (!uuid.safeParse(req.params.id).success) throw notFound();
-  return req.params.id;
-}
+const campaignId = (req: Request<{ id: string }>) => uuidParam(req.params.id);
 
 export function campaignRoutes(campaigns: Campaigns): Router {
   const router = Router();
